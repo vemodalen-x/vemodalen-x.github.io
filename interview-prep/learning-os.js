@@ -45,6 +45,11 @@
     P8: ['k1-positioning', 'k1-project-depth', 'k1-failure', 'k1-agent-fde-positioning', 'k3-metrics', 'k5-bokeh', 'k6-latency', 'k7-fde-existing-system', 'k8-fullstack-release', 'k8-distributed-idempotency', 'k8-kimi-k3-agent-training', 'k8-kimi-k3-serving-audit', 'k8-agent-loop', 'k8-harness-three-layers', 'k8-coding-agent', 'k8-harness-repo-map', 'k8-agent-evaluation', 'k8-hello-agent-capstone', 'k8-harness-feedback', 'k8-agent-safety', 'k8-prompt-contract', 'k8-prompt-eval-loop', 'k8-multi-agent', 'k8-fde-discovery', 'k8-fde-eval-pilot', 'k8-fde-production-rollout', 'k8-fde-live-case']
   };
   var KNOWLEDGE = window.INTERVIEW_KNOWLEDGE || { documents: [], sections: [], sourceCount: 0, sectionCount: 0 };
+  var moduleReviews = new Map(KNOWLEDGE.sections.filter(function (section) {
+    return section.practiceId && section.reviewPrompt;
+  }).map(function (section) {
+    return [section.practiceId, { label: section.title.split('｜')[0], prompt: section.reviewPrompt, check: section.reviewCheck }];
+  }));
 
   var ROLE_WEIGHTS = {
     balanced: { K1: 0.9, K2: 0.75, K3: 0.9, K4: 0.9, K5: 0.9, K6: 0.85, K7: 0.75, K8: 0.85 },
@@ -996,7 +1001,8 @@
       label: label,
       plannedMinutes: plannedMinutes,
       reviewLagDays: isReview ? Math.max(0, -Number(item.dueDays || 0)) : 0,
-      variant: reviewVariant(item.task, item.progress.attempts)
+      variant: (isReview && !item.progress.reviews && moduleReviews.get(item.task.id)) ||
+        reviewVariant(item.task, item.progress.attempts)
     };
   }
 
@@ -1258,6 +1264,8 @@
       return result.item.level <= 2;
     });
 
+    if (knowledgeState.documentId === 'interview-modules' && !query) return sections;
+
     var tasks = [];
     if ((query || knowledgeState.principle !== 'ALL') && !knowledgeState.documentId && knowledgeState.cluster !== 'META') {
       tasks = TASKS.filter(function (task) {
@@ -1289,6 +1297,10 @@
 
   function renderKnowledge() {
     if (!els['knowledge-cluster-list']) return;
+    var modulesButton = document.getElementById('interview-modules');
+    var showingModules = knowledgeState.documentId === 'interview-modules';
+    modulesButton.classList.toggle('active', showingModules);
+    modulesButton.setAttribute('aria-pressed', String(showingModules));
     els['knowledge-source-count'].textContent = String(KNOWLEDGE.sourceCount || KNOWLEDGE.documents.length);
     els['knowledge-section-count'].textContent = String(KNOWLEDGE.sectionCount || KNOWLEDGE.sections.length);
     els['knowledge-task-count'].textContent = String(TASKS.length);
@@ -1360,6 +1372,11 @@
       }
       var section = result.item;
       var document = knowledgeDocumentById(section.documentId);
+      if (section.documentId === 'interview-modules') {
+        return '<button class="knowledge-result module-result" type="button" data-section-id="' + escapeHtml(section.id) + '">' +
+          '<strong>' + escapeHtml(section.title.split('｜')[0]) + '</strong><p>' + escapeHtml(section.snippet) + '</p>' +
+          '<span class="knowledge-result-action">' + (section.practiceId ? '查看追问与练习 →' : '选择练习路线 →') + '</span></button>';
+      }
       return '<button class="knowledge-result" type="button" data-section-id="' + escapeHtml(section.id) + '">' +
         '<span class="knowledge-result-type">' + escapeHtml(document ? document.kind : section.path) + ' · ' + escapeHtml((section.principles || []).join(' / ')) + ' · ' + escapeHtml(section.clusters.join(' / ')) + '</span>' +
         '<strong>' + escapeHtml(section.title) + '</strong><p>' + escapeHtml(section.snippet || '打开章节查看完整内容。') + '</p>' +
@@ -1445,13 +1462,40 @@
   function openKnowledgeSection(sectionId) {
     var section = knowledgeSectionById(sectionId);
     if (!section) return;
-    var document = knowledgeDocumentById(section.documentId);
-    els['knowledge-reader-source'].textContent = document ? document.kind + ' · ' + document.title : section.path;
-    els['knowledge-reader-title'].textContent = section.title;
-    els['knowledge-reader-breadcrumb'].textContent = section.breadcrumb.join('  /  ');
-    els['knowledge-reader-content'].innerHTML = renderKnowledgeMarkdown(section.content || '本节没有正文，请打开完整原文。');
+    var source = knowledgeDocumentById(section.documentId);
+    var moduleTitle = section.documentId === 'interview-modules' && section.title.split('｜');
+    els['knowledge-reader-source'].textContent = moduleTitle ? source.kind : (source ? source.kind + ' · ' + source.title : section.path);
+    els['knowledge-reader-title'].textContent = moduleTitle ? moduleTitle[0] : section.title;
+    els['knowledge-reader-breadcrumb'].textContent = moduleTitle ? (moduleTitle[1] || '') : section.breadcrumb.join('  /  ');
+    var reader = els['knowledge-reader-content'];
+    var content = section.content || '本节没有正文，请打开完整原文。';
+    var splitAt = section.reviewPrompt ? content.indexOf('**拆解与示例**') : -1;
+    reader.innerHTML = splitAt < 0 ? renderKnowledgeMarkdown(content) :
+      renderKnowledgeMarkdown(content.slice(0, splitAt)) +
+      '<details class="module-notes"><summary>作答后展开 · 原理、追问与错因回补</summary>' +
+      renderKnowledgeMarkdown(content.slice(splitAt)) + '</details>';
+    var practice = section.practiceId && taskById(section.practiceId);
+    if (practice) {
+      var item = taskPriority(practice);
+      var session = sessionContext(item);
+      var draft = state.draft && state.draft.taskId === practice.id ? state.draft : null;
+      var status = document.createElement('p');
+      status.className = 'module-status';
+      status.textContent = draft ? '已有草稿，继续上次的阶段。' :
+        session.mode === 'review' ? '复测已到期 · ' + session.plannedMinutes + ' 分钟。请直接进入练习，保持讲解折叠。' :
+        item.dueDays > 0 ? '距复测约 ' + item.dueDays + ' 天。提前练习会重新安排复测日期。' :
+        '配套练习约 ' + session.plannedMinutes + ' 分钟 · ' + practice.output;
+      reader.appendChild(status);
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'primary-button compact';
+      button.textContent = (draft ? '继续草稿' : session.mode === 'review' ? '开始复测' : '配套练习') + ' · ' + practice.title;
+      button.addEventListener('click', function () { openSession(practice.id); });
+      reader.appendChild(button);
+    }
     els['knowledge-open-source'].href = section.path;
     els['knowledge-dialog'].showModal();
+    reader.scrollTop = 0;
   }
 
   function openSession(taskId, resumeExisting) {
@@ -1467,6 +1511,7 @@
       state.draft = null;
       saveState();
     }
+    if (els['knowledge-dialog'].open) els['knowledge-dialog'].close();
     var item = taskPriority(activeTask);
     var context = sessionContext(item);
     activeSessionMode = shouldResume && draft ? draft.sessionMode : context.mode;
@@ -1561,6 +1606,12 @@
     toast('草稿已放弃。');
   }
 
+  function transferPrompt(task) {
+    if (activeSessionMode !== 'review') return task.transfer;
+    if (activeVariant.check) return activeVariant.prompt;
+    return task.transfer + '\n\n本次新变式 · ' + activeVariant.label + '：' + activeVariant.prompt;
+  }
+
   function fillSessionContent() {
     var task = activeTask;
     var isReview = activeSessionMode === 'review';
@@ -1607,12 +1658,14 @@
     });
     els['retrieve-prompt'].textContent = isReview ? task.exit : task.prompt;
     els['construct-brief'].textContent = isReview ? '不用复刻旧答案：' + task.construct : task.construct;
-    els['transfer-prompt'].textContent = isReview ? task.transfer + '\n\n本次新变式 · ' + activeVariant.label + '：' + activeVariant.prompt : task.transfer;
-    els['rubric-list'].innerHTML = task.rubric.map(function (line) { return '<li>' + escapeHtml(line) + '</li>'; }).join('');
+    els['transfer-prompt'].textContent = transferPrompt(task);
+    var rubric = isReview && activeVariant.check ? task.rubric.concat('复测核对 · ' + activeVariant.check) : task.rubric;
+    els['rubric-list'].innerHTML = rubric.map(function (line) { return '<li>' + escapeHtml(line) + '</li>'; }).join('');
     els['exit-prompt'].textContent = isReview ? '用 90 秒给出最终答案：先结论，再说明新变式改变了什么、如何验证；不要引用历史记录。' : task.exit;
   }
 
   function setPhase(phase) {
+    els['session-dialog'].querySelector('.session-body').scrollTop = 0;
     activePhase = Math.max(0, Math.min(5, phase));
     highestPhase = Math.max(highestPhase, activePhase);
     document.querySelectorAll('[data-phase-panel]').forEach(function (panel) {
@@ -1623,6 +1676,9 @@
       button.classList.toggle('active', value === activePhase);
       button.classList.toggle('done', value < activePhase);
       button.disabled = value > highestPhase;
+      if (value === activePhase && button.parentElement.scrollWidth > button.parentElement.clientWidth) {
+        button.parentElement.scrollLeft = button.offsetLeft - button.parentElement.clientWidth / 2 + button.offsetWidth / 2;
+      }
     });
     els['previous-phase'].disabled = activePhase === 0;
     els['session-status'].textContent = '阶段 ' + (activePhase + 1) + ' / 6';
@@ -1855,7 +1911,7 @@
       '证据模式：' + (activeSessionMode === 'review' ? '延迟无辅助复测；不要展示历史答案；若使用本提示必须记录 AI 介入，本次不计无辅助通过。' : '即时学习；只形成候选证据，必须等待后续延迟复测。'),
       '目标：' + task.goal,
       '闭卷问题：' + task.prompt,
-      '迁移挑战：' + task.transfer + (activeSessionMode === 'review' ? '；新变式：' + activeVariant.label + ' — ' + activeVariant.prompt : ''),
+      '迁移挑战：' + transferPrompt(task),
       '请先只复述规则并问第一个澄清问题，不要给答案。'
     ].join('\n');
   }
@@ -1974,6 +2030,11 @@
   }
 
   function bindEvents() {
+    document.getElementById('interview-modules').addEventListener('click', function () {
+      knowledgeState = { cluster: 'ALL', principle: 'ALL', documentId: 'interview-modules', query: '' };
+      renderKnowledge();
+      document.querySelector('.section-index-head').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     els['knowledge-principle-list'].addEventListener('click', function (event) {
       var button = event.target.closest('[data-knowledge-principle]');
       if (!button) return;

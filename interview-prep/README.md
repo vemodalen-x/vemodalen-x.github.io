@@ -4,12 +4,15 @@
 
 ## 交付内容
 
+- **开始投递时先看[面试模块](interview-modules.md)**。在桌面应用的知识库点「面试模块」，按下一轮选择 01–08，模块末尾可启动配套练习。09 提供两周安排和模拟面试。
+- 每节先用英语闭卷答，再展开原理、示例和错因回补。25 分钟短练只留笔记。完成配套练习后按到期时间复测，首次复测在迁移阶段加入专属变式，答完再看核对要点。Markdown 原文包含答案，闭卷时建议留在应用内。
+
 - [Interview Learning OS Desktop](learning-os.html)：可从桌面快捷方式直接启动的本地学习应用，提供 P1–P8 第一性原理 × K1–K8 能力簇双轴目录、预算化任务包、延迟无辅助复测、全库离线检索、分层提示、锚定评分、AI / Agent 介入分账、草稿恢复和证据日志。首次安装快捷方式运行 `install-desktop-shortcut.ps1`；也可双击 `launch-learning-os.cmd`。
 - [Learning OS V3 设计与验证契约](learning-experience-v3.md)：说明 V3 如何修复即时迁移冒充延迟能力、外部 AI 介入混账、默认评分偏差、队列超预算和草稿丢失，并定义状态迁移、验证标准与下一轮实验。
 - [Learning OS V2 设计评审](learning-experience-v2.md)：保留为历史设计记录，涵盖自适应学习系统的初版差距分析、学习科学依据和 AI 教练契约。
 - [第一性原理知识地图](first-principles-knowledge-map.md)：用目标、表征、机制、状态、边界、评估、资源和 ownership 八个原语重组全部知识，并提供通用答题内核、P×K 交叉表和缺口路由。先用它确定坐标。
 - [AI 时代的人机学习操作系统](ai-era-learning-operating-system.md)：把“跟上 AI”落实为人的基础账户 × Agent 杠杆账户，以及 AI OFF 基线 → Agent 加速 → 人工审计 → AI OFF 延迟迁移；包含内容删减、每日/每周节奏、委托契约、审计清单和七天启动方案。
-- [统一练习脉络](practice-roadmap.md)：按八个能力簇组织全部题库和资料，定义原理 → 实现 → 诊断 → 系统 → mock 的依赖关系、六周唯一激活路径和缺口路由。先从这里开始。
+- [统一练习脉络](practice-roadmap.md) 适合有六周时间系统打底时使用。已经开始投递时，按面试模块暴露的缺口回查对应能力簇即可。
 - [90 题核心题库](question-bank.md)：项目深挖、ML 基础、CV、端侧部署、系统设计、GenAI、编码与行为面试。
 - [6 周备考方案](study-plan.md)：每周目标、每日训练、复习间隔、自测量表和临场策略。
 - [AlgoNote 算法学习路线](algo-note-plan.md)：从高频题单中筛出的 32 道 AI/CV/Edge 岗位核心题，以及 Python/C++ 训练方法。
@@ -38,11 +41,13 @@
 ## 桌面应用与知识检索
 
 - Windows 首次使用：双击 [install-desktop-shortcut.cmd](install-desktop-shortcut.cmd)，桌面会创建应用快捷方式。也可直接双击 [launch-learning-os.cmd](launch-learning-os.cmd)。应用使用本机 Chrome/Edge 的独立窗口，不需要服务器。
-- “知识库”先按 P1–P8 第一性原理建立稳定坐标，再与 K1–K8/META 面试视图交叉筛选；当前索引覆盖全部 30 份 Markdown、714 个标题章节，并与 74 个多标签交互练习节点联合检索。`AI 时代学习` 可直达协议与 HL-1…HL-4，`Ctrl/⌘ + K` 可从任意位置聚焦搜索。
+- 知识库覆盖 31 份 Markdown、724 个标题章节和 74 个交互练习。可按 P1–P8 第一性原理与 K1–K8/META 能力簇交叉筛选。`AI 时代学习` 可直达协议与 HL-1…HL-4，`Ctrl/⌘ + K` 聚焦搜索。
 - 知识正文来自仓库内 Markdown，搜索索引是可再生文件。新增或修改资料后，运行 `node scripts/build-knowledge-index.cjs`；构建器会在有文件未被纳入元数据时直接失败，避免静默漏检。
 - 学习状态继续保存在浏览器本地。更新索引或应用文件不会清空进度；换浏览器或迁移电脑前先在应用中导出状态。
 
 ## 推荐使用顺序
+
+已有目标岗位或面试日期时，直接按[面试模块](interview-modules.md)选一条路线。以下六周计划用于按需补缺。
 
 1. 从桌面“AI 面试学习”快捷方式打开 [Interview Learning OS Desktop](learning-os.html)，选择角色、面试轮次和当天预算；第一次 Session 只形成候选证据，不把即时正确当作延迟掌握。
 2. 先用[第一性原理知识地图](first-principles-knowledge-map.md)确定题目的目标、机制、边界与证据，再按[人机学习协议](ai-era-learning-operating-system.md)完成 `HL-1 → HL-4`：AI OFF 基线、Agent 委托、人工审计、延迟迁移。它们是四个执行节点，不是另一门课程。

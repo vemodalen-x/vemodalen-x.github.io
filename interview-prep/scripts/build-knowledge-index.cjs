@@ -7,6 +7,7 @@ const allClusters = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'];
 const allPrinciples = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
 
 const metadata = {
+  'interview-modules.md': { kind: '面试模块', description: '按面试轮次选练习，覆盖视觉、端侧、生产 ML、Agent 和客户交付。附英文追问与两周复测表。', clusters: allClusters, order: 0 },
   'README.md': { kind: '准备包入口', description: '全部学习材料、来源取舍与推荐使用顺序。', clusters: allClusters, order: 1 },
   'first-principles-knowledge-map.md': { kind: '第一性原理地图', description: '八个跨领域原语、通用答题内核、P×K 交叉表与缺口路由。', clusters: allClusters, order: 2 },
   'ai-era-learning-operating-system.md': { kind: '人机学习协议', description: '双能力账户、AI 开关、委托契约、人工审计、延迟迁移与 Learn + Ship + Close。', clusters: allClusters, order: 2.5 },
@@ -40,6 +41,7 @@ const metadata = {
 };
 
 const principlesByDocument = {
+  'interview-modules.md': allPrinciples,
   'README.md': allPrinciples,
   'first-principles-knowledge-map.md': allPrinciples,
   'ai-era-learning-operating-system.md': allPrinciples,
@@ -86,13 +88,11 @@ function inferClusters(fileName, heading, fallback) {
   if (fileName === 'question-bank.md') {
     if (/^[RB]\./.test(heading)) return ['K1'];
     if (/^M\./.test(heading)) return ['K2', 'K3', 'K4'];
-    if (/^C\./.test(heading)) return ['K5'];
-    if (/^D\./.test(heading)) return ['K3'];
-    if (/^E\./.test(heading)) return ['K4', 'K5'];
-    if (/^F\./.test(heading)) return ['K6'];
+    if (/^V\./.test(heading)) return ['K5'];
+    if (/^E\./.test(heading)) return ['K6'];
     if (/^S\./.test(heading)) return ['K3', 'K8'];
     if (/^G\./.test(heading)) return ['K8'];
-    if (/^A\./.test(heading)) return ['K7'];
+    if (/^C\./.test(heading)) return ['K7'];
   }
   return fallback.slice();
 }
@@ -128,7 +128,11 @@ function parseDocument(fileName, meta) {
     stack[heading.level - 1] = heading.title;
     const breadcrumb = stack.filter(Boolean).slice();
     const end = index + 1 < headings.length ? headings[index + 1].index : lines.length;
-    const content = lines.slice(heading.index + 1, end).join('\n').trim();
+    const body = lines.slice(heading.index + 1, end).join('\n').trim();
+    const practice = body.match(/^<!-- practice: ([a-z0-9-]+) -->\n/);
+    const lesson = practice ? body.slice(practice[0].length).trim() : body;
+    const review = practice && lesson.match(/\n\n\*\*到期变式\*\*\s*([^\n]+)\n\n\*\*复测核对\*\*\s*([^\n]+)$/);
+    const content = review ? lesson.slice(0, review.index) : lesson;
     const clusters = inferClusters(fileName, heading.title, meta.clusters);
     const principles = inferPrinciples(heading.title, principlesByDocument[fileName]);
     return {
@@ -137,11 +141,13 @@ function parseDocument(fileName, meta) {
       path: fileName,
       title: heading.title,
       breadcrumb,
+      ...(practice && { practiceId: practice[1] }),
+      ...(review && { reviewPrompt: review[1], reviewCheck: review[2] }),
       level: heading.level,
       clusters,
       principles,
       content,
-      snippet: makeSnippet(content)
+      snippet: makeSnippet(fileName === 'interview-modules.md' ? content.split('\n')[0] : content)
     };
   });
 
