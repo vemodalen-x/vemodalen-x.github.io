@@ -21,7 +21,7 @@ public sealed partial class Tutor {
     readonly DispatcherTimer timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(400)};
     const string Ink="#183A33", Dim="#506A60", Green="#116554", Pale="#DFF0E6";
     const string Offline="本地规则核对，不调用在线大模型。判断题输入「是」或「否」，选择题输入题中选项，数字题只写结果。";
-    readonly string[] Nav={"引导学习","能力地图","面试题库","","图解课堂","","私人家教"};
+    readonly string[] Nav={"引导学习","能力地图","面试题库","","图解课堂","","私人家教","模拟面试"};
     public int View;
     string search="", notebook="";
     T Get<T>(string name) where T: FrameworkElement => (T)Win.FindName(name);
@@ -30,6 +30,7 @@ public sealed partial class Tutor {
         path=file; State=state;
         using(var x=Book.Resource("Window.xaml")) Win=(Window)XamlReader.Load(x);
         Body=Get<StackPanel>("Body"); Skills=Get<StackPanel>("Skills"); Tabs=Get<StackPanel>("Tabs");
+        Win.SizeChanged+=(s,e)=>Get<TextBlock>("Room").Visibility=Win.Width<940?Visibility.Collapsed:Visibility.Visible;
         Win.Width=Math.Min(1240,SystemParameters.WorkArea.Width-16);
         Win.Height=Math.Min(844,SystemParameters.WorkArea.Height-18);
         Get<Button>("Archive").Click+=(s,e)=>Render(3);
@@ -37,6 +38,7 @@ public sealed partial class Tutor {
         Win.Closing+=(s,e)=>{if(!Save() && MessageBox.Show("进度写入失败。仍要关闭吗？","问知",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)e.Cancel=true;};
         InitAtlas();
         InitMentor();
+        profiles=InterviewProfile.Read(file==null?null:Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"private","interview-profile.txt"));
         Render(ResumePage());
     }
     public bool Save() {
@@ -79,21 +81,22 @@ public sealed partial class Tutor {
         Txt(Body,kicker,13,Green,true); Txt(Body,title,26,Ink,true,5);
     }
     void Move(Action a) {a();Save();Render();}
-    int ResumePage()=>State.Coach.Open && (State.Stage=="intro" || !State.Atlas.Open)?6:State.Atlas.Open?4:0;
+    int ResumePage()=>State.Mock.Open?7:State.Coach.Open && (State.Stage=="intro" || !State.Atlas.Open)?6:State.Atlas.Open?4:0;
     public void Render(int v=0) {
         CancelMentor();
         StopPlayback();
-        if((v==4 || v==6) && Locked)v=0;
+        if((v==4 || v==6 || v==7) && Locked)v=0;
+        State.Mock.Open=v==7;
         State.Coach.Open=v==6;
         State.Atlas.Open=v==4;
         View=v; Editor=null;
         Body.Children.Clear(); Skills.Children.Clear(); Tabs.Children.Clear();
         Get<ScrollViewer>("Scroll").ScrollToTop();
-        foreach(int i in new[]{6,4,0,1,2}){
+        foreach(int i in new[]{6,7,4,0,1,2}){
             int page=i;
             var b=Btn(Tabs,Nav[i],()=>Render(page));
-            b.Padding=new Thickness(11,10,11,10);
-            b.IsEnabled=!(Locked && (i==4 || i==6));
+            b.Padding=new Thickness(8,10,8,10);
+            b.IsEnabled=!(Locked && (i==4 || i==6 || i==7));
             if(!b.IsEnabled)b.ToolTip="请先完成本轮诊断或测验";
             b.Background=Brush(i==v?Pale:"#FFFFFF"); b.Margin=new Thickness(0,0,6,0);
             b.FontWeight=i==v?FontWeights.Bold:FontWeights.Normal;
@@ -101,6 +104,7 @@ public sealed partial class Tutor {
         Get<TextBlock>("Percent").Text=State.Total+"%";
         Get<Border>("Meter").Width=194*State.Total/100.0;
         Get<TextBlock>("Target").Text=State.Target==4?"目标   4 级  ·  独立完成":"目标   5 级  ·  能教给别人";
+        if(v==7){ShowInterview();return;}
         if(v==6){ShowCoach();return;}
         if(v==4){ShowAtlas();return;}
         for(int i=0;i<8;i++){
@@ -226,6 +230,7 @@ public sealed partial class Tutor {
                 var route=Lesson.Routes[k];
                 var r=Row(p,2);
                 ActionBtn(r,"图解自测  "+route.Count(id=>Progress.Solved[id])+" / "+route.Length+"   →   "+Lesson.All[FirstOpen(k)].Topic,()=>OpenLesson(FirstOpen(k)));
+                ActionBtn(r,"模拟面试 · "+Book.Units[k].Name,()=>ResumeMock(k));
                 int weak=Lesson.ReviewLesson(k,skill.Weak);
                 if(weak>=0)ActionBtn(r,"补弱  ·  "+Lesson.All[weak].Topic,()=>OpenLesson(weak));
             }
@@ -252,7 +257,13 @@ public sealed partial class Tutor {
         var input=Input(p,search,48,s=>{search=s.Trim();filter();});
         p.Children.Add(count);p.Children.Add(list);filter();
         Action choose=()=>{if(list.SelectedItem is TextBlock q){notebook=""; Free(q.Text,0);}};
-        list.MouseDoubleClick+=(s,e)=>choose(); Btn(Row(p),"练习选中题",choose,true);
+        list.MouseDoubleClick+=(s,e)=>choose(); var buttons=Row(p);Btn(buttons,"练习选中题",choose,true);
+        if(!Locked)Btn(buttons,"DeepTutor 模拟面试",()=>{
+            if(list.SelectedItem is TextBlock q){
+                string code=q.Text.Split(' ')[0];
+                OpenMock(Interviews.MapBank(code),code);
+            }
+        });
         input.Focus();
     }
     void Free(string q,int n) {
@@ -276,7 +287,7 @@ public sealed partial class Tutor {
     void Archive() {
         Header("本机存储    /    JSON","带走你的学习进度");
         var p=Paper();
-        Txt(p,"备份包含等级、薄弱题、复习时间、家教手记和草稿。请勿在公开渠道分享包含个人回答的备份。",15);
+        Txt(p,"备份包含等级、薄弱题、复习计划、家教手记、面试问答和草稿，可能包含履历细节。请勿公开分享。",15);
         Txt(p,"本机位置   "+path,13,Dim,false,12);
         var r=Row(p);
         Btn(r,"复制进度",()=>Copy(State.Encode()));
@@ -285,12 +296,12 @@ public sealed partial class Tutor {
             if(d.ShowDialog(Win)==true)try{ File.WriteAllText(d.FileName,State.Encode()); }catch{ MessageBox.Show(Win,"导出失败，请选择可写文件夹。"); }
         });
         Txt(p,"粘贴备份或选择已有的 JSON 文件",14,Ink,true,14);
-        var box=Input(p,"",90,s=>{});box.MaxLength=300000;
+        var box=Input(p,"",90,s=>{});box.MaxLength=2000000;
         var actions=Row(p);
         Btn(actions,"选择文件",()=>{
             var d=new Microsoft.Win32.OpenFileDialog{Filter="学习进度|*.json"};
             if(d.ShowDialog(Win)==true)try{
-                if(new FileInfo(d.FileName).Length>1000000)throw new InvalidDataException();
+                if(new FileInfo(d.FileName).Length>8000000)throw new InvalidDataException();
                 box.Text=File.ReadAllText(d.FileName);
             }catch{MessageBox.Show(Win,"读取失败，请检查文件。");}
         });
@@ -307,6 +318,10 @@ public sealed partial class Tutor {
     [STAThread] public static int Main(string[] args) {
         var app=new Application();
         if(args.Length==2 && args[0]=="--mentor-check")return Checks.Live(app,args[1]);
+        if(args.Length==2 && args[0]=="--interview-check")return Checks.Live(app,args[1],true);
+        if(args.Length==2 && args[0]=="--profile-live")return Checks.Live(app,args[1],true,true);
+        if(args.Length==1 && args[0]=="--profile-check")
+            return InterviewProfile.Read(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"private","interview-profile.txt")).All(p=>p!=null)?0:1;
         if(args.Length>0 && args[0]=="--check") return Checks.Run(args.Length>1?args[1]:"");
         using(var guard=new Mutex(true,@"Local\WenZhiTutor_01",out bool first)) {
             if(!first){MessageBox.Show("问知已经打开，请切换到原来的窗口。","问知");return 0;}

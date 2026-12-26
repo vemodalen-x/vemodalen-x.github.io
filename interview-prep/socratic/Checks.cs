@@ -35,15 +35,69 @@ static class Checks {
         if(b==null)throw new Exception("Missing control "+name);
         b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
-    public static int Live(Application app,string dir){
+    public static int Live(Application app,string dir,bool mock=false,bool profiles=false){
         app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
         app.Dispatcher.InvokeAsync(async ()=>{
             int code=1;
             Tutor t=null;
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            string report=Path.Combine(dir,"tutor-mentor.log");
+            string report=Path.Combine(dir,profiles?"tutor-modules.log":mock?"tutor-interview.log":"tutor-mentor.log");
             try{
                 var state=new Course();
+                if(profiles){
+                    t=new Tutor(state,null);
+                    t.profiles=InterviewProfile.Read(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"private","interview-profile.txt"));
+                    Check(t.profiles.All(p=>p!=null));
+                    File.WriteAllText(report,"Module,ms,status\n");
+                    string[] samples={
+                        "我会对照变更前后同等规模的任务，记录每一阶段起止时间。团队结果不能全部归功于个人。",
+                        "对比遮挡前后的框和光流残差，跟踪失效后重新检测，用身份切换次数检验。",
+                        "按置信度和场景分层抽样盲审，对照人工标注计算各层误差，按真实流量加权。",
+                        "先固定输入，逐层导出浮点图、转换图和量化图的输出，检查首处超出误差阈值的算子，并单独比较渲染。",
+                        "缓存键包含模型、输入、预处理和配置的哈希，验证更换权重后不命中。",
+                        "先暂停灰度，按机型回滚整个版本，对照原版本观察失败率与耗时。",
+                        "假设是我的方案，我会使用原请求键回查任务状态，无法去重也无法回查时停止重试并人工对账。",
+                        "拟议试点：先让一线人员展示一次失败，用同一批样例对照人工基线，事先约定返工率上限和停止条件。"};
+                    foreach(int u in new[]{7,6,0,1,2,3,4,5}){
+                        state.Mock.Unit=u;t.Render(7);
+                        var m=state.Mock.Sessions[u];
+                        Check(m.Opening==t.profiles[u].Opening);
+                        FindBox(t.Body).Text=samples[u];Click(t,"提交给 DeepTutor");
+                        while(t.Waiting)await System.Threading.Tasks.Task.Delay(100);
+                        Check(m.Turns.Length==1 && m.Question!=m.Opening && state.Mock.Points.Length==0);
+                        File.AppendAllText(report,u+","+timer.ElapsedMilliseconds+","+m.Last.status+"\n");
+                    }
+                    code=0;return;
+                }
+                if(mock){
+                    t=new Tutor(state,null);
+                    t.profiles[6]=new InterviewProfile{LessonId=Array.FindIndex(Lesson.All,l=>l.Topic=="超时与回查"),
+                        Source="演练样本",Evidence="参与过离线训练任务联调，不假定有生产平台经验。",
+                        Opening="如果训练任务已经提交但回执超时，你会怎样避免重复启动？"};
+                    t.Render(7);
+                    var m=state.Mock.Sessions[6];
+                    File.WriteAllText(report,"Synthetic interview\n");
+                    var answers=new[]{
+                        "超时就意味着任务一定没启动，换新请求键直接重试三次。",
+                        "我撤回刚才的判断。回执超时不等于未执行。我会按原幂等键回查状态，已启动就复用任务编号，查不到且下游不支持去重时挂起人工核对。",
+                        "并发提交时，用唯一约束对同一租户、请求键原子占位，绑定参数摘要；同键不同参数拒绝。下游支持幂等时按原键回查或重放，否则停止重试并人工对账。用并发请求和回执丢失注入验证仅启动一个任务。",
+                        "我会记录挂起状态、时间和原请求键，人工对照下游运行记录，确认未执行后才允许补偿。核对重复启动率及悬挂任务数。",
+                        "这是拟议设计。在测试环境模拟下游已启动但响应丢失，第二次按原键查询必须返回同一个任务编号，执行次数始终为一。"};
+                    for(int i=0;i<answers.Length && !m.Complete;i++){
+                        FindBox(t.Body).Text=answers[i]; Click(t,"提交给 DeepTutor");
+                        while(t.Waiting)await System.Threading.Tasks.Task.Delay(100);
+                        Draw(t,dir,"panel-"+(i+1));
+                        Check(m.Turns.Length==i+1);
+                        File.AppendAllText(report,timer.ElapsedMilliseconds+" ms · "+m.Last.status+" · "+m.Last.correction+" · "+m.Last.follow+" · "+m.Last.exercise+"\n");
+                    }
+                    Check(m.Complete && Course.Decode(state.Encode()).Mock.Points.Single().Attempts.Length==1 && state.Total==0);
+                    Click(t,"查看学习计划");Draw(t,dir,"panel-plan");
+                    state.Mock.Unit=1;t.Render(7);
+                    FindBox(t.Body).Text="取消后保留草稿"; Click(t,"提交给 DeepTutor");t.Render(1);
+                    await System.Threading.Tasks.Task.Delay(400);
+                    Check(!t.Waiting && state.Mock.Sessions[1].Draft=="取消后保留草稿" && state.Mock.Sessions[1].Turns.Length==0);
+                    code=0;return;
+                }
                 var d=state.Coach.Entries[0];d.Step=3;
                 t=new Tutor(state,null);
                 FindBox(t.Body).Text="超时就意味着任务没启动，我会换新请求键直接重试三次。";
@@ -70,6 +124,71 @@ static class Checks {
             }finally{t?.EndTest();app.Shutdown(code);}
         });
         return app.Run();
+    }
+    static void PanelChecks(string dir){
+        var state=Course.Decode(new Course{Mock=null}.Encode());
+        var t=new Tutor(state,null);
+        Check(t.profiles.All(p=>p==null) && Book.Bank.Count==320 && Lesson.All.Length==60);
+        foreach(int id in Enumerable.Range(0,Lesson.All.Length)){
+            t.OpenLesson(id);Click(t,"模拟面试");
+            var m=state.Mock.Sessions[Lesson.All[id].Unit];
+            Check(t.View==7 && m.LessonId==id && m.Valid(state.Mock.Unit) && t.MockPayload(m)!=null);
+        }
+        t.Render(2);
+        var list=FindList(t.Body);
+        var codes=Book.Bank.Select(q=>q.Split(' ')[0]).ToArray();
+        Check(codes.Distinct().Count()==320 && list.Items.Count==320);
+        var launch=Find(t.Body,"DeepTutor 模拟面试");
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
+        foreach(int n in Enumerable.Range(0,codes.Length)){
+            list.SelectedIndex=n;
+            int id=Interviews.MapBank(codes[n]);
+            launch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var draft=state.Mock.Sessions[state.Mock.Unit];
+            Check(draft.Code==codes[n] && draft.LessonId==id && Book.Bank[n].EndsWith(draft.Opening)
+                && draft.Valid(Lesson.All[id].Unit) && t.MockPayload(draft)!=null);
+            if(!string.IsNullOrEmpty(dir) && (n==0 || n==89 || n==319))
+                File.WriteAllText(Path.Combine(dir,"tutor-bank-"+(n+1)+".log"),elapsed.ElapsedMilliseconds+" ms");
+        }
+        t.Render(2);list=FindList(t.Body);
+        list.SelectedIndex=Array.IndexOf(codes,"FDE-Q025");Click(t,"DeepTutor 模拟面试");
+        var mock=state.Mock;
+        t.profiles[7]=new InterviewProfile{Source="练习资料",Evidence="小组试点",LessonId=mock.Sessions[7].LessonId,
+            Opening="你如何还原一次试点？"};
+        t.Render(7);
+        t.Skills.Children.OfType<Button>().ElementAt(8).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(mock.Sessions[7].Opening==t.profiles[7].Opening && mock.Sessions[7].Code=="");
+        t.Render(2);FindList(t.Body).SelectedIndex=Array.IndexOf(codes,"FDE-Q025");Click(t,"DeepTutor 模拟面试");
+        var selected=mock.Sessions[7];
+        Check(selected.Code=="FDE-Q025" && selected.Opening.Contains("企业知识"));
+        FindBox(t.Body).Text="练习草稿";
+        var reloaded=new Tutor(Course.Decode(state.Encode()),null);
+        Check(reloaded.View==7 && FindBox(reloaded.Body).Text=="练习草稿");
+        t.Win.Width=855;t.Win.Height=575;Draw(t,dir,"panel-small");
+        var now=DateTimeOffset.UtcNow;
+        for(int u=0;u<8;u++){
+            var m=mock.Sessions[u];
+            for(int i=0;!m.Complete && i<5;i++){
+                string grade=u==1?"ungraded":u==7?"partial":i==0?"incorrect":"correct";
+                m.Draft="作答 "+i;
+                var a=new Advice{status=grade,correction="已提出方案，再验证失败路径。",follow="如何验证 "+i+"？",
+                    target=Lesson.All[m.LessonId].Topic,exercise="对照两个候选流程的完成时间。",hours=u==1?0:u==7?12:72};
+                mock.Record(m,a,now);
+                if(!m.Complete)Check(mock.Point(m.LessonId,m.Code)==null && m.Question==a.follow);
+            }
+            Check(m.Complete && m.Turns.Length==(u==1?5:u==7?4:3));
+        }
+        Check(mock.Points.Length==7 && mock.Points.All(p=>p.Attempts.Length==1) && state.Total==0);
+        Check(mock.Queue(now.UtcTicks).First().Code=="FDE-Q025" && mock.Points.Max(p=>p.Due)==now.AddHours(24).UtcTicks);
+        Check(Course.Decode(state.Encode()).Mock.Valid());
+        t.Win.Width=1140;t.Win.Height=800;t.Render(7);Click(t,"查看学习计划");Draw(t,dir,"panel-weak");
+        Click(t,"带着作业复练");
+        Check(mock.Sessions[7].Code=="FDE-Q025" && mock.Sessions[7].Opening.Contains("上次留题"));
+        Check(!mock.Sessions[0].Last.ValidFor(1));
+        state.Begin();t.Render(7);Check(t.View==0);
+        t.Render(2);Check(Find(t.Body,"DeepTutor 模拟面试")==null);
+        mock.Sessions[7].LessonId=999;
+        Check(!mock.Valid());
     }
     static void CoachChecks(string dir){
         var coached=new Course();
@@ -348,6 +467,7 @@ static class Checks {
                 }
             }
             step=91;CoachChecks(dir);
+            step=92;PanelChecks(dir);
             return 0;
         }catch(Exception e) {
             if(!string.IsNullOrEmpty(dir))File.WriteAllText(Path.Combine(dir,"tutor-errors.log"),step+" "+e.ToString());

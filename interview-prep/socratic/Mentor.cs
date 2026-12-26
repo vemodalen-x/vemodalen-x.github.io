@@ -21,9 +21,11 @@ public sealed class Advice {
     public string status,correction,follow,exercise,target;
     public int hours,mastery;
     public bool Final=>status!="ungraded";
-    public bool Valid()=>new[]{"correct","incorrect","partial","ungraded"}.Contains(status)
+    public bool Valid()=>Sound() && Chapter.All.Any(c=>c.Link.Topic==target);
+    public bool ValidFor(int unit)=>Sound() && Lesson.All.Any(l=>l.Unit==unit && l.Topic==target);
+    bool Sound()=>new[]{"correct","incorrect","partial","ungraded"}.Contains(status)
         && new[]{correction,follow,exercise}.All(x=>!string.IsNullOrWhiteSpace(x) && x.Length<=840)
-        && Chapter.All.Any(c=>c.Link.Topic==target) && mastery>=0 && mastery<=100
+        && mastery>=0 && mastery<=100
         && (Final?hours>=4 && hours<=336:hours==0);
     public string Label=>status=="correct"?"通过":status=="partial"?"部分达到":status=="incorrect"?"需要纠正":"需澄清 · 未计分";
 }
@@ -63,14 +65,17 @@ sealed class MentorClient : IDisposable {
         try{p.StandardInput.Close();}catch(IOException){}catch(InvalidOperationException){}
         p.Dispose();
     }
-    public async Task<Advice> Ask(Chapter c,Drill d,CancellationToken cancel){
-        var json=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=12};
-        var prompt=json.Serialize(new{
+    public Task<Advice> Ask(Chapter c,Drill d,CancellationToken cancel){
+        return Request(new{
             question=d.Prompt(c),rubric=c.Rule+" "+c.Criteria,story=d.Story,example=c.Example,
             follow=d.Step==4?d.Follow(c):"",reply=d.Step==4?d.Reply:"",
             topic=c.Link.Topic,topics=Chapter.All.Where(x=>x.Track==c.Track).Select(x=>x.Link.Topic).ToArray(),
             history=d.History,helped=d.Assisted
-        });
+        },cancel,-1);
+    }
+    public async Task<Advice> Request(object payload,CancellationToken cancel,int unit){
+        var json=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=12};
+        var prompt=json.Serialize(payload);
         if(!Installed)throw new FileNotFoundException();
         if(worker==null || worker.HasExited){
             Dispose();
@@ -97,7 +102,7 @@ sealed class MentorClient : IDisposable {
         string line=await read;
         if(string.IsNullOrWhiteSpace(line) || line.Length>32000)throw new IOException();
         var result=json.Deserialize<Advice>(line);
-        if(result==null || !result.Valid())throw new InvalidDataException();
+        if(result==null || !(unit<0?result.Valid():result.ValidFor(unit)))throw new InvalidDataException();
         return result;
     }
 }

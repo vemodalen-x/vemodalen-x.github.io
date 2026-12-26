@@ -13,7 +13,7 @@ if (!$TestOnly) {
     $argsList += "/resource:$PSScriptRoot\Labs.txt,Labs.txt"
     $argsList += "/resource:$PSScriptRoot\Handbook.txt,Handbook.txt"
     $argsList += "/reference:$framework\System.Web.Extensions.dll"
-    $argsList += 'Engine.cs','Tutor.cs','Atlas.cs','Scenes.cs','Labs.cs','Experiments.cs','Coach.cs','Mentor.cs','Checks.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
+    $argsList += 'Engine.cs','Tutor.cs','Atlas.cs','Scenes.cs','Labs.cs','Experiments.cs','Coach.cs','Mentor.cs','Interview.cs','Checks.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
     & dotnet $compiler @argsList
     if ($LASTEXITCODE) { throw 'Compilation failed' }
 }

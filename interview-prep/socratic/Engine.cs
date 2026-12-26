@@ -69,6 +69,7 @@ public sealed class Skill {
     public string Weak="";
 }
 public sealed class Course {
+    public Interviews Mock=new Interviews();
     public CoachBook Coach=new CoachBook();
     public AtlasProgress Atlas=new AtlasProgress();
     public int Version=1, Focus, Step, Card, Tries, Difficulty, Target=4, Turns, ReturnTo=-1;
@@ -236,7 +237,7 @@ public sealed class Course {
         }
     }
     public static Course Decode(string json) {
-        if(json.Length>300000) throw new InvalidDataException();
+        if(json.Length>2000000) throw new InvalidDataException();
         using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(json))) {
             var c=(Course)new DataContractJsonSerializer(typeof(Course)).ReadObject(stream);
             if(c==null || c.Version!=1 || c.Map==null || c.Map.Length!=8 || c.Map.Any(x=>x==null || x.Level<0 || x.Level>5 || x.Due<0 || x.Due>DateTime.MaxValue.Ticks || x.Weak==null || x.First < -1 || x.First>7)
@@ -248,6 +249,8 @@ public sealed class Course {
                 || (c.Stage=="diagnostic" && c.Step>=4) || (c.Stage=="exam" && c.Step>=9)
                 || (c.Stage=="rubric" && (!c.Teaching || (c.Node.Level!=4 && c.Node.Level!=3)))) throw new InvalidDataException();
             if(c.Atlas==null || !c.Atlas.Valid())c.Atlas=new AtlasProgress{Open=c.Stage=="intro"};
+            if(c.Mock==null)c.Mock=new Interviews();
+            else if(!c.Mock.Valid())throw new InvalidDataException("模拟面试记录格式错误");
             if(c.Coach==null)c.Coach=new CoachBook{Open=false};
             else if(!c.Coach.Valid())throw new InvalidDataException("家教手记格式错误");
             return c;

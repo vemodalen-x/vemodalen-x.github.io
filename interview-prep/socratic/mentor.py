@@ -141,11 +141,20 @@ async def assess(config, payload):
 
     question = payload["question"]
     answer = payload["story"]
-    if payload.get("reply"):
+    panel = "panel" in payload
+    if panel:
+        def excerpt(value):
+            return value if len(value)<=360 else value[:160]+"…"+value[-180:]
+        context = [{"问":t["question"][:180],"答":excerpt(t["answer"])} for t in payload["panel"][-4:]]
+        question = payload["current"]
+        if context:
+            question = "起始题："+payload["question"][:320]+"\n本轮问题："+question
+            answer = "本轮作答（更正优先）："+answer+"\n历史对话（仅补充上下文）："+json.dumps(context,ensure_ascii=False)
+    elif payload.get("reply"):
         question += "\n追问："+payload["follow"]
         answer = "最终作答（如有更正，以此为准）："+payload["reply"]+"\n此前的初稿（仅作上下文）："+answer
     item = dict(question_id="interview", assessment_type="qualitative", question=question,
-                rubric=payload["rubric"], learner_answer=answer,
+                rubric=payload["rubric"]+(" 按本轮问题结合已有回答综合评价，以最新更正为准，无需重复已经给出的证据。" if panel else ""), learner_answer=answer,
                 out_of_scope="Do not require company details or verify personal work history.")
     verdict = (await judge_answers(config, [item]))["interview"].receipt()
     if "--test" in sys.argv:
@@ -161,8 +170,17 @@ async def assess(config, payload):
 最新补充已改正的地方不要再次批评。若回答正确则说明适用条件，不虚构错误或工作经历。
 针对关键点给一个改变条件的具体追问，不重复已问过的题。当前知识有漏洞，target 必须选本章，exercise 请给带输入和验收条件的任务。
 只输出 JSON 对象，值用简体中文：{"correction":"80字以内","follow":"一个具体问题？","target":"可选章节中的原名","exercise":"一句具体任务"}。"""
+    if panel:
+        task.pop("初答")
+        task.update(历史对话=context, 最新补充=payload["story"], 本轮问题=payload["current"],
+                    履历背景=payload["profile"], 轮次=payload["round"])
+        instruction += """
+这是多轮模拟面试。履历仅用于选场景，不是考生回答。假设方案与实做分开，不能断言做过未提及的项目，不索取客户名、薪资或其他个人信息。
+只引用最新回答中的具体动作或判断，结合已有问答追问一个尚未解决的点。首轮追问证据或个人决策，第二轮改变一个技术或业务约束，第三轮起聚焦遗留漏洞。若已改正，确认改正并转向新条件。练习要能独立完成和核对。"""
     if verdict["result"]=="correct":
         instruction += "本题已通过，correction 只肯定学生明确做对的点，不提出缺陷，follow 问延伸问题。target 选最相关的下一章。"
+        if panel and payload["round"]>=2:
+            instruction += "本轮已解决原问题。follow 必须改问一个可验证的对照实验或失败注入：给出一个新条件，问怎样测试刚提出的方案以及观察什么，禁止再问方案本身。不要使用教材中未定义的代号。"
     raw = await complete_with_config(config=config,prompt=json.dumps(task,ensure_ascii=False),
                                      system_prompt=instruction, max_tokens=500,max_retries=1)
     data = json.loads(raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```"))

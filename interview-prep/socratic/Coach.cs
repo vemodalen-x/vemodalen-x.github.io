@@ -244,6 +244,7 @@ public sealed partial class Tutor {
         Header("私人家教   /   本机记录","计划与手记");
         Txt(Body,"先看已到期的章节。可按岗位、知识点、作答或补练任务搜索。",14,Dim);
         var plans=Row(Body,8);
+        ActionBtn(plans,"模拟面试计划",()=>{Render(7);ShowPlan();});
         foreach(int t in Enumerable.Range(0,Chapter.Tracks.Length)){
             int id=Guide.Recommend(State,t,DateTime.UtcNow.Ticks);
             var entry=Guide.Entries[id];

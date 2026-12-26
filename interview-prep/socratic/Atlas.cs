@@ -335,6 +335,7 @@ public sealed partial class Tutor {
         }
         var after=Row(media,12);
         if(Scene==3)ActionBtn(after,"换题自测 →",QuickCheck,true);
+        ActionBtn(after,"模拟面试",()=>OpenMock(Module));
         ActionBtn(after,"面试追问  "+data.Code,()=>{StopPlayback();search=data.Code+" ";Render(2);});
         ActionBtn(after,State.Stage=="intro"?"开始诊断":State.Stage=="map"?"返回学习地图":"回到引导学习",()=>Render(0));
         if(State.Stage=="map" && !State.Ready && State.Map[UnitIndex].Level<State.Target)
