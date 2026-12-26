@@ -1,120 +1,29 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Selected Systems | Junxian Wu</title>
-  <meta name="description" content="Selected AI systems by Junxian Wu, organized from perception and reasoning through runtime, evaluation, and production handoff.">
-  <meta property="og:title" content="From Perception to Production | Junxian Wu">
-  <meta property="og:description" content="Selected systems across vision, computational photography, agentic AI, edge deployment, evaluation, and handoff.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://vemodalen-x.github.io/work.html">
-  <meta property="og:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-work.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="From Perception to Production | Junxian Wu">
-  <meta name="twitter:description" content="Selected systems across vision, computational photography, agentic AI, edge deployment, evaluation, and handoff.">
-  <meta name="twitter:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-work.png">
-  <link rel="stylesheet" href="assets/styles.css">
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="description" content="Imaging on physical devices and independently built browser tools."><title>Selected work · Junxian Wu</title>
+<link rel="stylesheet" href="assets/site.css"><link rel="icon" href="assets/junxian-wu.jpg"><script defer src="assets/site.js"></script><meta property="og:title" content="From Perception to Production | Junxian Wu">
+<meta property="og:description" content="Selected systems across vision, computational photography, agentic AI, edge deployment, evaluation, and handoff.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vemodalen-x.github.io/work.html">
+<meta property="og:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-work.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="From Perception to Production | Junxian Wu">
+<meta name="twitter:description" content="Selected systems across vision, computational photography, agentic AI, edge deployment, evaluation, and handoff.">
+<meta name="twitter:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-work.png">
 </head>
-<body class="portfolio-site">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="masthead">
-    <nav class="topnav" aria-label="Primary navigation">
-      <a class="site-title" href="index.html">Junxian Wu</a>
-      <div class="topnav-links">
-        <a href="index.html">About</a>
-        <a class="active" aria-current="page" href="work.html">Work</a>
-        <a href="agentic-systems.html">Agents</a>
-        <a href="writing.html">Notes</a>
-        <a href="resume.html">CV</a>
-      </div>
-    </nav>
-  </header>
-
-  <div class="page">
-    <aside class="sidebar" aria-label="Profile">
-      <img class="avatar" src="assets/junxian-wu.jpg" alt="Junxian Wu" width="150" height="150" style="object-fit: cover; object-position: center 18%;">
-      <h1>Junxian Wu</h1>
-      <p class="role">Senior AI Engineer</p>
-      <p class="bio">Singapore</p>
-      <ul class="profile-links">
-        <li><a href="mailto:vemodalenx@gmail.com">Email</a></li>
-        <li><a href="https://github.com/vemodalen-x">GitHub</a></li>
-        <li><a href="https://www.linkedin.com/in/junxian-wu-085aa11b4/">LinkedIn</a></li>
-      </ul>
-    </aside>
-
-    <main id="main" class="content">
-      <section class="intro">
-        <p class="eyebrow">Selected Systems</p>
-        <h2>Selected engineering work</h2>
-        <p>At Black Sesame Technologies, I work across camera algorithms, native integration and release evaluation. The production summaries below describe my engineering responsibilities without disclosing customer identities, employer code or internal metrics.</p>
-        <p>Independent projects are listed separately, with links to their source and limitations. <a href="assets/junxian-wu-cv.pdf">Download CV</a> for roles and dates.</p>
-      </section>
-
-
-
-      <section id="vision-edge" class="case">
-        <h2>Vision models on edge devices</h2>
-        <p class="eyebrow">Professional work / Black Sesame Technologies</p>
-        <p class="summary">The challenge: preserve model behavior when moving from training to a camera runtime.</p>
-        <h3>My contribution</h3>
-        <p>Connected data preparation, training, quantization, export validation, native integration, device testing, and model replacement checks across segmentation, image matting, monocular depth, detection, and camera-oriented image processing.</p>
-        <h3>Design decisions</h3>
-        <p>Model architecture, I/O contracts, quantization behavior, runtime assumptions, and device debugging were treated as one design space rather than separate team boundaries.</p>
-        <h3>Representative stack</h3>
-        <p>Python, PyTorch, TFLite, ONNX, TensorRT/ONNXRuntime, OpenCV, C++, Android NDK, CMake, Docker, and device-side debugging.</p>
-      </section>
-
-      <section id="computational-photography" class="case">
-        <h2>Portrait imaging &amp; computational photography</h2>
-        <p class="eyebrow">Professional work / Black Sesame Technologies</p>
-        <p class="summary">The challenge: combine depth, subject boundaries and rendering into a controllable portrait effect.</p>
-        <h3>My contribution</h3>
-        <p>Worked across depth-aware bokeh, portrait segmentation and matting, subject protection, optical highlights, GPU rendering, and real-time composition using detection, optical-flow tracking, camera guidance, and application state behavior.</p>
-        <h3>Design decisions</h3>
-        <p>Final image quality depends on the interaction between model output, rendering parameters, long-tail boundaries, motion, device constraints, and review criteria. The work therefore included visual debugging, hard-case analysis, batch comparison, and release-quality review artifacts.</p>
-        <h3>Representative stack</h3>
-        <p>Monocular depth, image matting, detection and tracking, OpenGL/GLSL, C++ rendering, alpha compositing, OpenCV, TensorRT, ONNXRuntime, and Android camera workflows.</p>
-      </section>
-
-      <section id="agentic-multimodal" class="case">
-        <h2>Independent work: agent &amp; multimodal workflows</h2>
-        <p class="summary">Public reference code and browser-local applications. The workflow uses scripted providers, and the photography app uses deterministic analysis; neither demonstrates a live LLM deployment.</p>
-        <h3>Public evidence</h3>
-        <p>Implemented a provider-neutral Python workflow for retry, fallback, structured-output validation, confidence gates, deterministic traces, and hard-case evaluation. Built a browser-local Photography Mentor for image diagnostics, retrieval, practice planning, and review state.</p>
-        <h3>Design decisions</h3>
-        <p>Routing and generation are not enough. Expected failures need explicit policy; invalid outputs must be rejected; low-confidence results require review; and every decision path should leave a trace that can be reproduced in a hard-case suite.</p>
-        <h3>Representative stack</h3>
-        <p>Python, dataclasses, provider protocols, validated output contracts, unittest, local retrieval, deterministic image analysis, and browser-local persistence.</p>
-        <div class="link-row"><a href="agentic-systems.html">Review system evidence</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/tree/main/agentic_workflow">Review code and tests</a></div>
-      </section>
-
-      <section id="business-learning-studio" class="case">
-        <h2>Product system: Business Learning Studio</h2>
-        <p class="summary">A privacy-first, offline-capable workspace that turns ambiguous business questions into evidence, experiments, and decisions.</p>
-        <h3>Public evidence</h3>
-        <p>Built a complete browser-local learning loop with diagnostic planning, four practice modes, transparent feedback, mastery tracking, 32 original knowledge cards, and a five-gate decision coach.</p>
-        <h3>Design decisions</h3>
-        <p>The product treats learning as observable performance rather than content completion. User state remains in the browser, runtime dependencies are vendored, and release automation rejects screenshots, local paths, private-source markers, and non-allowlisted files.</p>
-        <h3>Representative stack</h3>
-        <p>Progressive Web App, service-worker offline cache, local storage, deterministic coaching rules, generated JSON knowledge artifacts, Node.js contract tests, privacy audit, and GitHub Actions.</p>
-        <div class="link-row"><a href="business-learning-studio/index.html">Open Business Learning Studio</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/tree/main/business-learning-studio">Review source and release checks</a></div>
-      </section>
-
-      <section id="evaluation-handoff" class="case">
-        <h2>Evaluation &amp; handoff</h2>
-        <p class="summary">Make the release decision reproducible for the next engineer.</p>
-        <p>Translate ambiguous product or field issues into a technical scope, failure taxonomy, hard-case set, prototype, measurable acceptance criteria, regression path, and release decision. Preserve reproducible traces and turn working patterns into reusable tools, documentation, and handoff material.</p>
-      </section>
-    </main>
-  </div>
-
-  <footer class="footer">
-    <span>Selected Systems</span>
-    <a href="index.html">Back to About</a>
-  </footer>
-</body>
-</html>
+<body class="work" id="top"><a class="skip" href="#main">Skip to content</a>
+<header class="mast wrap"><a aria-label="Junxian Wu, home" class="name" href="index.html"><span class="stamp">JW</span>Junxian Wu</a><nav aria-label="Main"><a href="work.html" aria-current="page">Work</a><a href="agentic-systems.html">Agents</a><a href="writing.html">Notes</a><a href="resume.html">CV</a></nav></header>
+<main id="main" class="wrap"><div class="pagehead"><h1>Where the blur stops</h1><p>I work on what’s sharp, what’s soft and the few pixels where the two meet. Here’s how I follow a portrait from a trained model to a camera release.</p></div>
+<div class="jump"><a href="#computational-photography">Portraits</a><a href="#vision-edge">Devices</a><a href="#evaluation-handoff">Release</a><a href="#agentic-multimodal">Independent work</a></div>
+<section class="chapter split" id="computational-photography"><div><p class="role">Black Sesame Technologies</p><h2>Portrait imaging</h2><figure class="detail"><img src="assets/junxian-wu.jpg" alt="Detail of blue curls against a wall"></figure><div class="caption">My own photograph, enlarged to show the edge. No model output.</div></div>
+<div class="reading"><h3>The gap between two curls</h3><p>The wall is visible through a gap. A coarse mask might fill it in. A hard cut might lose part of the curl. I want the wall to fall out of focus while the strand crossing it stays visible.</p>
+<h3>From a matte to a portrait</h3><p>I work on portrait segmentation, matting and monocular depth estimation. I combine those signals in C++ and GPU rendering to protect the subject and control how highlights spread in the blurred background.</p>
+<h3>Now move the camera</h3><p>A still tells only part of the story. For real-time composition, I bring together object detection, optical-flow tracking, camera guidance and application state. I look for edges and guidance that become unstable as the scene moves.</p>
+<p class="sub">OpenCV · OpenGL / GLSL · C++ · Android</p></div></section>
+<section class="chapter split" id="vision-edge"><div><p class="role">Black Sesame Technologies</p><h2>On the device</h2></div><div class="reading"><h3>Keep the input constant</h3><p>I follow segmentation, matting, depth and detection models through data preparation, training, quantization and export. A change in input scale or channel order can look like a regression in the model itself.</p><h3>Find the first disagreement</h3><p>I compare the training reference, exported model and native runtime on matching inputs. That narrows the search to a stage I can debug before I replace a model on the device.</p><p class="sub">PyTorch · TFLite · ONNX · TensorRT · ONNX Runtime · Android NDK · CMake</p></div></section>
+<section class="chapter split" id="evaluation-handoff"><div><p class="role">Black Sesame Technologies</p><h2>Release review</h2></div><div class="reading"><p>When a field report says “the edge looks wrong,” I need a repeatable scene, the expected behavior and the part that failed. I turn those into hard cases and batch comparisons with the product, tuning, runtime and QA teams.</p><p>For a release, I want the next engineer to be able to repeat the comparison and see why a change went through.</p><p class="sub">These summaries cover my responsibilities. Customer images, internal metrics and employer code stay private.</p><div class="links"><a href="technical-lines.html">Technical map</a><a href="resume.html">Roles & dates</a></div></div></section>
+<section class="chapter split" id="agentic-multimodal"><h2>Personal projects</h2><div class="reading"><a class="entry" href="agentic-systems.html#photography-mentor"><h3>Photography Mentor </h3><p>A local photo critique starts with measurements and ends with a shooting exercise. You can follow the advice back to its source.</p></a><a class="entry" href="agentic-systems.html#workflow-reference"><h3>Reliable Agent Workflow </h3><p>A Python reference with scripted providers. Try a review decision and inspect the failure paths.</p></a>
+<div id="business-learning-studio"><h3>Business Learning Studio</h3><p>An offline decision-practice app built around a small question. Can I leave a session, come back without a connection and still pick up where I stopped?</p><p>I use a service-worker cache, local storage, deterministic coaching rules and generated knowledge files. Release checks limit the public files and look for private material.</p>
+<div class="links"><a href="business-learning-studio/index.html">Open the app</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/tree/main/business-learning-studio">Source & checks</a></div></div></div></section></main>
+<footer><div class="wrap"><div class="end"><div><h2>Get in touch</h2><p>I’m looking for Applied AI and Forward Deployed Engineering roles, especially on devices.</p></div><div class="links"><a href="mailto:vemodalenx@gmail.com">Email</a><a href="https://github.com/vemodalen-x">GitHub</a><a href="https://www.linkedin.com/in/junxian-wu-085aa11b4/">LinkedIn</a></div></div><div class="under"><a href="technical-lines.html">Technical map</a><a class="photoLink" href="https://vemo-photography.vemodalen.chatgpt.site/">Photography <i>vemo</i></a><a href="#top">Back to top</a></div></div></footer></body></html>

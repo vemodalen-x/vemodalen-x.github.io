@@ -1,76 +1,23 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Notes | Junxian Wu</title>
-  <meta name="description" content="Public engineering notes by Junxian Wu across vision and edge AI, computational photography, agentic systems, evaluation, and handoff.">
-  <link rel="stylesheet" href="assets/styles.css">
-</head>
-<body class="portfolio-site">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="masthead">
-    <nav class="topnav" aria-label="Primary navigation">
-      <a class="site-title" href="index.html">Junxian Wu</a>
-      <div class="topnav-links">
-        <a href="index.html">About</a>
-        <a href="work.html">Work</a>
-        <a href="agentic-systems.html">Agents</a>
-        <a class="active" aria-current="page" href="writing.html">Notes</a>
-        <a href="resume.html">CV</a>
-      </div>
-    </nav>
-  </header>
-
-  <div class="page">
-    <aside class="sidebar" aria-label="Profile">
-      <img class="avatar" src="assets/junxian-wu.jpg" alt="Junxian Wu" width="150" height="150" style="object-fit: cover; object-position: center 18%;">
-      <h1>Junxian Wu</h1>
-      <p class="role">Senior AI Engineer</p>
-      <p class="bio">Singapore</p>
-      <ul class="profile-links">
-        <li><a href="mailto:vemodalenx@gmail.com">Email</a></li>
-        <li><a href="https://github.com/vemodalen-x">GitHub</a></li>
-        <li><a href="https://www.linkedin.com/in/junxian-wu-085aa11b4/">LinkedIn</a></li>
-      </ul>
-    </aside>
-
-    <main id="main" class="content">
-      <section class="intro">
-        <p class="eyebrow">Engineering notes</p>
-        <h2>Decisions behind the code</h2>
-        <p>Short notes on failure handling and release verification in this portfolio. Each links to the implementation and regression tests.</p>
-      </section>
-      <section id="review-gates">
-        <p class="eyebrow">Agent orchestration / September 2026</p>
-        <h2>A review flag must change the trace</h2>
-        <p>A valid response can still require a human decision. The original workflow preserved a provider's review flag in the output but recorded the review gate as passed. Downstream consumers reading only the trace could mistake a pending decision for an accepted one.</p>
-        <h3>Decision</h3>
-        <p>Require review when either the provider requests it or its reported confidence falls below the request threshold. Keep schema validation separate: a structurally valid response is not automatically safe to act on.</p>
-        <pre class="architecture-trace">valid contract
-  + (provider review flag OR low confidence)
-  = review_gate: required
-    completion: pending_review</pre>
-        <h3>Verification &amp; limits</h3>
-        <p>Regression cases cover provider-requested review at both high and low confidence, the threshold boundary, invalid confidence values and fallback. The library returns a pending result; it does not implement a human approval queue or execute the suggested actions. Provider confidence is not a calibrated probability of correctness.</p>
-        <div class="link-row"><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/agentic_workflow/workflow.py">Implementation</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/tests/test_agentic_workflow.py">Regression tests</a></div>
-      </section>
-      <section id="release-snapshot">
-        <p class="eyebrow">Release engineering / September 2026</p>
-        <h2>Audit what Git will publish</h2>
-        <p>A file can contain different text in the working directory and the Git index. Listing staged filenames and then opening their working copies checks the wrong snapshot: staged private text could pass after only the working copy was cleaned.</p>
-        <h3>Decision</h3>
-        <p>Read each indexed blob by its Git object ID. Use NUL-delimited paths so spaces and non-ASCII names remain intact. Reject unresolved merges, symbolic links and submodules at the publication boundary.</p>
-        <h3>Verification &amp; limits</h3>
-        <p>A regression test stages a synthetic secret, replaces the working copy with clean text and confirms that the audit still fails. Another test checks the reverse. Pattern matching is only a guardrail: it cannot identify every confidential fact or replace manual review of images and PDFs.</p>
-        <div class="link-row"><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/scripts/check_public_release.py">Release audit</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/tests/test_public_release.py">Snapshot tests</a></div>
-      </section>
-    </main>
-  </div>
-
-  <footer class="footer">
-    <span>Notes</span>
-    <a href="index.html">Back to About</a>
-  </footer>
-</body>
-</html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="description" content="Notes on a review flag and the difference between a working file and a Git snapshot."><title>Engineering notes · Junxian Wu</title>
+<link rel="stylesheet" href="assets/site.css"><link rel="icon" href="assets/junxian-wu.jpg"><script defer src="assets/site.js"></script></head>
+<body class="writing" id="top"><a class="skip" href="#main">Skip to content</a>
+<header class="mast wrap"><a aria-label="Junxian Wu, home" class="name" href="index.html"><span class="stamp">JW</span>Junxian Wu</a><nav aria-label="Main"><a href="work.html">Work</a><a href="agentic-systems.html">Agents</a><a href="writing.html" aria-current="page">Notes</a><a href="resume.html">CV</a></nav></header>
+<main id="main" class="wrap"><div class="pagehead"><h1>Notes</h1><p>Two bugs I want to remember.</p></div><div class="jump"><a href="#review-gates">A misleading trace</a><a href="#release-snapshot">A clean working copy</a></div>
+<article class="chapter split" id="review-gates"><div><p class="role">September 2026 · Agent orchestration</p><h2>A review flag must change the trace.</h2></div>
+<div class="reading"><p class="opening">I had two answers to “has it finished?”</p><p>The provider had asked for review. My workflow kept that flag in the output and marked the review gate as passed in the trace. A consumer reading only the trace could accept a result that was still waiting for someone.</p>
+<h3>Two questions, two checks</h3><p>First I validate the response shape. Then I check the provider’s flag and compare the confidence with the request threshold. Either condition can send a valid response to review.</p>
+<pre>valid response
+ + review requested
+ → review_gate   required
+ → completion    pending_review</pre>
+<p>My regression cases cover a requested review at high and low confidence, the threshold itself, invalid confidence values and fallback. The library returns a pending result. A person still needs a separate place to review it.</p>
+<div class="links"><a href="agentic-systems.html#workflow-reference">Try the rule</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/agentic_workflow/workflow.py">Source</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/tests/test_agentic_workflow.py">Tests</a></div></div></article>
+<article class="chapter split" id="release-snapshot"><div><p class="role">September 2026 · Release engineering</p><h2>Audit what Git will publish.</h2></div>
+<div class="reading"><p class="opening">I can remove a private line from a file and still be about to publish it.</p><p>Suppose I stage a draft and clean it up in my editor. A check that lists staged filenames and then reads those files from disk sees the clean version. Git still holds the earlier one.</p><pre>Working copy    cleaned
+Git index       earlier draft
+Release check   stop</pre>
+<h3>Read the snapshot</h3><p>I read the indexed blobs by object ID and keep filenames NUL-delimited so spaces and non-ASCII names survive. At this publication boundary I reject unresolved merges, symbolic links and submodules.</p>
+<p>A test stages synthetic private text and cleans only the working copy. The audit has to fail. A second test reverses the two versions. Images, PDFs and confidential details that evade pattern matching still need a person to check them.</p>
+<div class="links"><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/scripts/check_public_release.py">Release audit</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/tests/test_public_release.py">Snapshot tests</a></div></div></article></main>
+<footer><div class="wrap"><div class="end"><div><h2>Get in touch</h2><p>I’m looking for Applied AI and Forward Deployed Engineering roles, especially on devices.</p></div><div class="links"><a href="mailto:vemodalenx@gmail.com">Email</a><a href="https://github.com/vemodalen-x">GitHub</a><a href="https://www.linkedin.com/in/junxian-wu-085aa11b4/">LinkedIn</a></div></div><div class="under"><a href="technical-lines.html">Technical map</a><a class="photoLink" href="https://vemo-photography.vemodalen.chatgpt.site/">Photography <i>vemo</i></a><a href="#top">Back to top</a></div></div></footer></body></html>

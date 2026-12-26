@@ -1,108 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agentic and Multimodal AI Systems | Junxian Wu</title>
-  <meta name="description" content="Public evidence of Junxian Wu's work in reliable agent and multimodal workflows: explicit state, validated outputs, fallback, traces, local retrieval, and evaluation.">
-  <meta property="og:title" content="Agentic and Multimodal AI Systems | Junxian Wu">
-  <meta property="og:description" content="Reliable agent systems with explicit state, structured outputs, failure handling, traces, and evaluation.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://vemodalen-x.github.io/agentic-systems.html">
-  <meta property="og:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-agentic-ai.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Agentic and Multimodal AI Systems | Junxian Wu">
-  <meta name="twitter:description" content="Reliable agent systems with explicit state, structured outputs, failure handling, traces, and evaluation.">
-  <meta name="twitter:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-agentic-ai.png">
-  <link rel="stylesheet" href="assets/styles.css">
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="description" content="How the workflow handles failures, plus a browser-local photography project."><title>Agents and local retrieval · Junxian Wu</title>
+<link rel="stylesheet" href="assets/site.css"><link rel="icon" href="assets/junxian-wu.jpg"><script defer src="assets/site.js"></script><meta property="og:title" content="Agentic and Multimodal AI Systems | Junxian Wu">
+<meta property="og:description" content="Reliable agent systems with explicit state, structured outputs, failure handling, traces, and evaluation.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vemodalen-x.github.io/agentic-systems.html">
+<meta property="og:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-agentic-ai.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agentic and Multimodal AI Systems | Junxian Wu">
+<meta name="twitter:description" content="Reliable agent systems with explicit state, structured outputs, failure handling, traces, and evaluation.">
+<meta name="twitter:image" content="https://vemodalen-x.github.io/assets/linkedin-featured-agentic-ai.png">
 </head>
-<body class="portfolio-site">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="masthead">
-    <nav class="topnav" aria-label="Primary navigation">
-      <a class="site-title" href="index.html">Junxian Wu</a>
-      <div class="topnav-links">
-        <a href="index.html">About</a>
-        <a href="work.html">Work</a>
-        <a class="active" aria-current="page" href="agentic-systems.html">Agents</a>
-        <a href="writing.html">Notes</a>
-        <a href="resume.html">CV</a>
-      </div>
-    </nav>
-  </header>
-
-  <div class="page">
-    <aside class="sidebar" aria-label="Profile">
-      <img class="avatar" src="assets/junxian-wu.jpg" alt="Junxian Wu" width="150" height="150" style="object-fit: cover; object-position: center 18%;">
-      <h1>Junxian Wu</h1>
-      <p class="role">Senior AI Engineer</p>
-      <p class="bio">Singapore</p>
-      <ul class="profile-links">
-        <li><a href="mailto:vemodalenx@gmail.com">Email</a></li>
-        <li><a href="https://github.com/vemodalen-x">GitHub</a></li>
-        <li><a href="https://www.linkedin.com/in/junxian-wu-085aa11b4/">LinkedIn</a></li>
-      </ul>
-    </aside>
-
-    <main id="main" class="content">
-      <section class="intro">
-        <p class="eyebrow">Agentic Systems</p>
-        <h2>Agent workflow engineering</h2>
-        <p>Independent projects exploring output validation, failure handling and review policy. The Python reference uses scripted providers; the photography app uses local image analysis and retrieval. Neither calls a live LLM.</p>
-        <div class="signal-grid" aria-label="Agentic AI positioning summary">
-          <article>
-            <h3>State</h3>
-            <p>Typed requests, explicit provider priority, validated output contracts, and review decisions.</p>
-          </article>
-          <article>
-            <h3>Failure handling</h3>
-            <p>Transient retry, permanent fallback, contract rejection, confidence gates, and preserved traces.</p>
-          </article>
-          <article>
-            <h3>Evaluation</h3>
-            <p>Executable hard cases for the primary path, retries, fallback, invalid outputs, review gates, and total failure.</p>
-          </article>
-        </div>
-      </section>
-
-      <section id="workflow-reference" class="case">
-        <h2>Reliable Agent Workflow reference</h2>
-        <p class="summary">A dependency-free Python reference with executable tests for success, failure and human-review paths.</p>
-        <h3>System shape</h3>
-        <p>A small provider protocol keeps model adapters outside the workflow core. The router records every attempt, retries expected transient failures, falls back on permanent or contract failures, validates structured outputs, and marks outputs pending review when confidence is below the request threshold or the provider requests review.</p>
-        <pre class="architecture-trace" aria-label="Agent workflow state trace">request -&gt; route(primary) -&gt; attempt -&gt; transient failure
-        -&gt; route(fallback) -&gt; validate contract
-        -&gt; review gate -&gt; accepted OR pending_review + trace</pre>
-        <h3>Executable evidence</h3>
-        <p>The hard-case suite covers primary success, retry recovery, invalid-contract fallback, confidence-based human review, total provider failure, and evaluation reporting.</p>
-        <div class="link-row"><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/tree/main/agentic_workflow">Review implementation</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/tests/test_agentic_workflow.py">Review tests</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/examples/run_agentic_workflow.py">Run example</a></div>
-      </section>
-
-      <section id="photography-mentor" class="case">
-        <h2>Photography Mentor with browser-local retrieval</h2>
-        <p class="summary">A browser-local multimodal learning application that joins image diagnostics, retrieval, and actionable practice guidance.</p>
-        <h3>System shape</h3>
-        <p>Use local photography knowledge retrieval together with histogram, brightness, color, sharpness, composition, and EXIF analysis. Keep the evidence path visible and translate observations into specific shooting or editing actions.</p>
-        <h3>Engineering signal</h3>
-        <p>Multimodal input handling, local retrieval, deterministic image analysis, constrained coaching output, review state, and privacy-aware browser execution. It is intentionally described as deterministic rather than as an LLM-backed agent.</p>
-        <p><a class="more-link" href="photography-mentor-agent.html">Open the Photography Mentor</a></p>
-      </section>
-
-      <section id="production-transfer">
-        <h2>What remains to be built</h2>
-        <p>The reference validates orchestration policy, not model accuracy. A real provider adapter would need request deadlines, rate-limit backoff, secret management, cost tracking and evaluation on labeled task data. Confidence is supplied by the provider and is not calibrated by this implementation.</p>
-        <p><a href="writing.html#review-gates">Read the review-gate design note</a> or <a href="work.html#vision-edge">see my production vision experience</a>.</p>
-      </section>
-
-
-    </main>
-  </div>
-
-  <footer class="footer">
-    <span>Agentic &amp; Multimodal AI Systems</span>
-    <a href="index.html">Back to About</a>
-  </footer>
-</body>
-</html>
+<body class="agentic-systems" id="top"><a class="skip" href="#main">Skip to content</a>
+<header class="mast wrap"><a aria-label="Junxian Wu, home" class="name" href="index.html"><span class="stamp">JW</span>Junxian Wu</a><nav aria-label="Main"><a href="work.html">Work</a><a href="agentic-systems.html" aria-current="page">Agents</a><a href="writing.html">Notes</a><a href="resume.html">CV</a></nav></header>
+<main id="main" class="wrap"><div class="pagehead"><h1>Agents</h1><p>My Python workflow can return an answer and still refuse to mark it complete. Try it here, then follow a case through the router.</p></div><div class="jump"><a href="#workflow-reference">Reliable Agent Workflow</a><a href="#photography-mentor">Photography Mentor</a></div>
+<section class="chapter split" id="workflow-reference"><div><h2>The review gate</h2><p>A provider can give a well-formed, confident answer and still request human review. Try changing one input at a time.</p><div class="links"><a href="writing.html#review-gates">The bug behind this test</a></div></div><div class="gate"><div class="gateTop"><b>Try the review policy</b><span>Illustrative inputs</span></div>
+<label class="line">Provider confidence <output class="val">0.94</output><input class="confidence" aria-label="Provider confidence" type="range" min="0" max="100" value="94"></label>
+<label class="check"><input class="flag" type="checkbox" checked> Provider requests review</label>
+<div class="trace" aria-live="polite"><div>validation <strong>passed</strong></div><div>review_gate <strong class="status">required</strong></div><div>completion <strong class="result">pending_review</strong></div></div>
+<small>Valid output · Example threshold 0.80 · No API call</small></div></section>
+<section class="chapter split"><div><h2>Follow a request</h2><p class="sub">Scripted providers · Python<br>Choose a case to trace its steps.</p></div>
+<div class="reading"><div class="modes" role="group" aria-label="Illustrative example paths"><button aria-pressed="true">Success</button><button aria-pressed="false">Retry</button><button aria-pressed="false">Fallback</button><button aria-pressed="false">Failure</button></div>
+<ol id="path" aria-live="polite"><li>Route to the primary provider.</li><li>Check the response against the contract.</li><li>Pass review and accept the result.</li></ol>
+<p>The router works with a small provider protocol and typed requests. These examples simplify the trace. The tests also exercise invalid output, low confidence and evaluation reports.</p>
+<p>The reference uses scripted responses. A live adapter would also need timeouts, rate limits, cost tracking and evaluation on labeled data. A provider’s confidence is uncalibrated.</p>
+<div class="links"><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/tree/main/agentic_workflow">Implementation</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/tests/test_agentic_workflow.py">Tests</a><a href="https://github.com/vemodalen-x/vemodalen-x.github.io/blob/main/examples/run_agentic_workflow.py">Example</a></div></div></section>
+<section class="chapter" id="photography-mentor"><div class="split"><div><h2>Photography Mentor</h2><p class="sub">A browser-local application in Chinese</p></div><div class="reading"><h3>What’s behind a suggestion?</h3><p>A histogram can tell me that a corner is dark. It can’t tell me whether I wanted the room to stay dark. I want a way to check the advice against the photograph.</p><p>The app reads brightness, color, sharpness, composition and EXIF data locally. It retrieves related photography material, applies coaching rules and keeps a practice record. You can see where the guidance came from. No live language model is involved.</p><div class="links"><a href="photography-mentor-agent.html">Open the app</a><a href="https://vemo-photography.vemodalen.chatgpt.site/#study">Try a framing exercise</a></div></div></div>
+<figure class="appshot"><img loading="lazy" src="assets/photography-mentor-workbench.png" alt="Photography Mentor, knowledge atlas and practice workspace"><figcaption>Photography Mentor · Knowledge atlas and practice workspace</figcaption></figure></section></main>
+<footer><div class="wrap"><div class="end"><div><h2>Get in touch</h2><p>I’m looking for Applied AI and Forward Deployed Engineering roles, especially on devices.</p></div><div class="links"><a href="mailto:vemodalenx@gmail.com">Email</a><a href="https://github.com/vemodalen-x">GitHub</a><a href="https://www.linkedin.com/in/junxian-wu-085aa11b4/">LinkedIn</a></div></div><div class="under"><a href="technical-lines.html">Technical map</a><a class="photoLink" href="https://vemo-photography.vemodalen.chatgpt.site/">Photography <i>vemo</i></a><a href="#top">Back to top</a></div></div></footer></body></html>
