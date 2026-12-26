@@ -35,11 +35,138 @@ static class Checks {
         if(b==null)throw new Exception("Missing control "+name);
         b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
+    public static int Live(Application app,string dir){
+        app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+        app.Dispatcher.InvokeAsync(async ()=>{
+            int code=1;
+            Tutor t=null;
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            string report=Path.Combine(dir,"tutor-mentor.log");
+            try{
+                var state=new Course();
+                var d=state.Coach.Entries[0];d.Step=3;
+                t=new Tutor(state,null);
+                FindBox(t.Body).Text="超时就意味着任务没启动，我会换新请求键直接重试三次。";
+                Click(t,"DeepTutor 动态追问");
+                while(t.Waiting)await System.Threading.Tasks.Task.Delay(100);
+                Draw(t,dir,"live-probe");
+                Check(d.Step==4 && d.Probe!=null && d.Due==0 && d.History==null);
+                File.WriteAllText(report,timer.ElapsedMilliseconds+" ms · "+d.Probe.status+" · "+d.Probe.follow+"\n");
+                FindBox(t.Body).Text="我撤回前面的判断。超时不等于未执行。先按原幂等键回查；同一键绑定规范化参数摘要，并发请求通过数据库唯一约束原子占位。下游无法查单或去重时，停止自动重试并挂起人工对账。";
+                Click(t,"DeepTutor 纠错并排课");
+                while(t.Waiting)await System.Threading.Tasks.Task.Delay(100);
+                Draw(t,dir,"live-plan");
+                var saved=Course.Decode(state.Encode()).Coach.Entries[0];
+                Check(saved.Finished && saved.History.Length==1 && saved.Due>DateTime.UtcNow.Ticks && state.Total==0);
+                File.AppendAllText(report,timer.ElapsedMilliseconds+" ms · "+saved.Review.status+" · "+saved.Review.hours+" h · "+saved.Review.exercise+"\n");
+                state.Coach.Index=1;state.Coach.Entries[1].Step=3;t.Render(6);
+                FindBox(t.Body).Text="测试取消后保留的回答";
+                Click(t,"DeepTutor 动态追问");t.Render(1);
+                await System.Threading.Tasks.Task.Delay(400);
+                Check(!t.Waiting && state.Coach.Entries[1].Probe==null && state.Coach.Entries[1].Story=="测试取消后保留的回答");
+                code=0;
+            }catch(Exception ex){
+                File.AppendAllText(report,"FAIL: "+ex.GetType().Name+"\n");
+            }finally{t?.EndTest();app.Shutdown(code);}
+        });
+        return app.Run();
+    }
+    static void CoachChecks(string dir){
+        var coached=new Course();
+        var trial=coached.Coach.Entries[0];trial.Step=3;trial.Story="示例";
+        var advice=new Advice{status="ungraded",target="任务验收",correction="需更多证据",follow="怎样验收？",exercise="核对任务记录"};
+        var moment=DateTimeOffset.UtcNow;
+        trial.Apply(advice,moment);
+        Check(trial.Step==4 && trial.Follow(Chapter.All[0])==advice.follow);
+        trial.Reply="核对终态";
+        trial.Apply(advice,moment);
+        Check(trial.Step==4 && trial.History==null && trial.Due==0);
+        advice.status="partial";advice.hours=12;advice.mastery=50;
+        trial.Apply(advice,moment);
+        Check(trial.Finished && trial.History.Length==1 && trial.Due==moment.AddHours(12).UtcTicks);
+        Check(coached.Coach.Recommend(coached,0,moment.UtcTicks)==3 && coached.Total==0);
+        var roundTrip=Course.Decode(coached.Encode()).Coach.Entries[0];
+        Check(roundTrip.Review.follow==advice.follow);
+        roundTrip.Repeat();
+        Check(roundTrip.Assignment==advice.exercise && roundTrip.Prompt(Chapter.All[0]).Contains(advice.exercise));
+        Check(roundTrip.Probe==null && roundTrip.Review==null && roundTrip.History.Length==1);
+        advice.target="未知";Check(!advice.Valid());
+        advice.target="任务验收";advice.hours=-1;Check(!advice.Valid());
+        advice.hours=12;advice.correction="";Check(!advice.Valid());
+        var old=new Course{Coach=null};
+        Check(!Course.Decode(old.Encode()).Coach.Open);
+        var broken=new Course();broken.Coach.Entries[0].Step=80;
+        bool rejected=false;
+        try{Course.Decode(broken.Encode());}catch(InvalidDataException){rejected=true;}
+        Check(rejected);
+        var c=new Course();var t=new Tutor(c,null);
+        Check(Chapter.All.Length==16 && Chapter.All.Select(x=>x.Link.Unit).Distinct().Count()==8 && t.View==6);
+        c.Map[6].Weak=Book.Units[6].Items[6].Question;
+        Check(c.Coach.Recommend(c,0,DateTime.UtcNow.Ticks)==2);
+        c.Map[6].Weak="";
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        foreach(var ch in Chapter.All){
+            int i=ch.Id;
+            Check(new Uri(ch.Resource).Host=="github.com" && ch.Sample.Length>30);
+            c.Coach.Index=i;t.Render(6);
+            var d=c.Coach.Entries[i];
+            foreach(var q in ch.Problems)Check(q.Accept(q.Answer.Split('/')[0]) && !q.Accept("???"));
+            if(i%2==0){
+                FindBox(t.Body).Text="?";Click(t,"核对答案");
+                Check(d.Step==0 && d.Tries==1 && d.Assisted);
+                Click(t,"看解法");Check(d.Tries==2);
+            }
+            FindBox(t.Body).Text=ch.Problems[0].Answer.Split('/')[0];Click(t,"核对答案");
+            Check(d.Step==1);
+            if(i==1){
+                Draw(t,dir,"reading");Click(t,"看图解");
+                Check(t.View==4 && c.Atlas.Module==ch.LessonId);
+                t.Render(6);Check(d.Step==1);
+            }
+            Click(t,"合上讲义");Check(d.Step==2);
+            if(i==2){Click(t,"重读讲义");Click(t,"合上讲义");Check(d.Step==2);}
+            FindBox(t.Body).Text=ch.Problems[1].Answer.Split('/')[0];Click(t,"核对答案");
+            Check(d.Step==3 && !Find(t.Body,"追问我的证据").IsEnabled);
+            FindBox(t.Body).Text="示例：固定输入，先对照两条执行记录。";
+            if(i==3){
+                var reloaded=new Tutor(Course.Decode(c.Encode()),null);
+                Check(reloaded.View==6 && FindBox(reloaded.Body).Text==d.Story);
+                t.Win.Width=855;t.Win.Height=575;Draw(t,dir,"coach-small");
+            }
+            Click(t,i%2==0?"挑战方案边界":"追问我的证据");
+            Check(d.Step==4 && d.Gap==(i%2==0?1:0));
+            FindBox(t.Body).Text="示例：比较预期任务数和实际创建数量。";
+            Click(t,i%2==0?"还需练习":"我已讲清");
+            Check(d.Finished && d.Solid==(i%2==1) && d.Due>DateTime.UtcNow.Ticks && c.Total==0);
+            if(i==0)Draw(t,dir,"debrief");
+            if(!string.IsNullOrEmpty(dir) && (i==0 || i==7 || i==15))
+                File.WriteAllText(Path.Combine(dir,"tutor-coach-"+(i+1)+".log"),watch.ElapsedMilliseconds+" ms");
+        }
+        var saved=Course.Decode(c.Encode());
+        Check(saved.Coach.Entries.All(x=>x.Finished));
+        var journal=t.Skills.Children.OfType<Button>().Last();
+        journal.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        FindBox(t.Body).Text="nonexistent";Check(Find(t.Body,"查看本章")==null);
+        FindBox(t.Body).Text="撤权";Click(t,"查看本章");Check(c.Coach.Index==2);
+        c.Coach.Entries[2].Due=DateTime.UtcNow.AddHours(-1).Ticks;
+        Check(c.Coach.Recommend(c,0,DateTime.UtcNow.Ticks)==2);
+        Click(t,"再练一次");var repeat=c.Coach.Entries[2];
+        Check(repeat.Variant==1 && repeat.Step==0 && repeat.Previous.Length>0 && repeat.Story=="");
+        long now=DateTime.UtcNow.Ticks;
+        foreach(int days in new[]{1,3,7,7}){
+            repeat.Step=4;repeat.Reply="reply";repeat.Finish(true,now);
+            Check(repeat.Due==now+days*TimeSpan.TicksPerDay);
+            repeat.Repeat();
+        }
+        repeat.Step=4;repeat.Reply="reply";repeat.Assisted=true;repeat.Finish(true,now);
+        Check(repeat.Streak==0 && repeat.Due==now+TimeSpan.TicksPerDay);
+        c.Begin();t.Render(6);Check(t.View==0);
+    }
     public static int Run(string dir) {
         int step=1;
         try {
             var c=new Course();var t=new Tutor(c,null);
-            step=2; Draw(t,dir,"atlas");
+            step=2; Draw(t,dir,"coach");t.Render(4);Draw(t,dir,"atlas");
             t.Render();Draw(t,dir,"intro");
             Check(Book.Bank.Count==320);
             foreach(var unit in Book.Units) foreach(var x in unit.Items) {
@@ -220,6 +347,7 @@ static class Checks {
                     }
                 }
             }
+            step=91;CoachChecks(dir);
             return 0;
         }catch(Exception e) {
             if(!string.IsNullOrEmpty(dir))File.WriteAllText(Path.Combine(dir,"tutor-errors.log"),step+" "+e.ToString());

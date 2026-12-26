@@ -21,7 +21,7 @@ public sealed partial class Tutor {
     readonly DispatcherTimer timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(400)};
     const string Ink="#183A33", Dim="#506A60", Green="#116554", Pale="#DFF0E6";
     const string Offline="本地规则核对，不调用在线大模型。判断题输入「是」或「否」，选择题输入题中选项，数字题只写结果。";
-    readonly string[] Nav={"引导学习","能力地图","面试题库","","图解课堂"};
+    readonly string[] Nav={"引导学习","能力地图","面试题库","","图解课堂","","私人家教"};
     public int View;
     string search="", notebook="";
     T Get<T>(string name) where T: FrameworkElement => (T)Win.FindName(name);
@@ -36,7 +36,8 @@ public sealed partial class Tutor {
         timer.Tick+=(s,e)=>Save();
         Win.Closing+=(s,e)=>{if(!Save() && MessageBox.Show("进度写入失败。仍要关闭吗？","问知",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)e.Cancel=true;};
         InitAtlas();
-        Render(State.Atlas.Open ? 4 : 0);
+        InitMentor();
+        Render(ResumePage());
     }
     public bool Save() {
         timer.Stop();
@@ -78,17 +79,21 @@ public sealed partial class Tutor {
         Txt(Body,kicker,13,Green,true); Txt(Body,title,26,Ink,true,5);
     }
     void Move(Action a) {a();Save();Render();}
+    int ResumePage()=>State.Coach.Open && (State.Stage=="intro" || !State.Atlas.Open)?6:State.Atlas.Open?4:0;
     public void Render(int v=0) {
+        CancelMentor();
         StopPlayback();
-        if(v==4 && Locked)v=0;
+        if((v==4 || v==6) && Locked)v=0;
+        State.Coach.Open=v==6;
         State.Atlas.Open=v==4;
         View=v; Editor=null;
         Body.Children.Clear(); Skills.Children.Clear(); Tabs.Children.Clear();
         Get<ScrollViewer>("Scroll").ScrollToTop();
-        foreach(int i in new[]{4,0,1,2}){
+        foreach(int i in new[]{6,4,0,1,2}){
             int page=i;
             var b=Btn(Tabs,Nav[i],()=>Render(page));
-            b.IsEnabled=!(Locked && i==4);
+            b.Padding=new Thickness(11,10,11,10);
+            b.IsEnabled=!(Locked && (i==4 || i==6));
             if(!b.IsEnabled)b.ToolTip="请先完成本轮诊断或测验";
             b.Background=Brush(i==v?Pale:"#FFFFFF"); b.Margin=new Thickness(0,0,6,0);
             b.FontWeight=i==v?FontWeights.Bold:FontWeights.Normal;
@@ -96,6 +101,7 @@ public sealed partial class Tutor {
         Get<TextBlock>("Percent").Text=State.Total+"%";
         Get<Border>("Meter").Width=194*State.Total/100.0;
         Get<TextBlock>("Target").Text=State.Target==4?"目标   4 级  ·  独立完成":"目标   5 级  ·  能教给别人";
+        if(v==6){ShowCoach();return;}
         if(v==4){ShowAtlas();return;}
         for(int i=0;i<8;i++){
             int k=i;
@@ -270,7 +276,7 @@ public sealed partial class Tutor {
     void Archive() {
         Header("本机存储    /    JSON","带走你的学习进度");
         var p=Paper();
-        Txt(p,"备份包含等级、薄弱题、复习时间和当前草稿。请勿在公开渠道分享包含个人回答的备份。",15);
+        Txt(p,"备份包含等级、薄弱题、复习时间、家教手记和草稿。请勿在公开渠道分享包含个人回答的备份。",15);
         Txt(p,"本机位置   "+path,13,Dim,false,12);
         var r=Row(p);
         Btn(r,"复制进度",()=>Copy(State.Encode()));
@@ -292,7 +298,7 @@ public sealed partial class Tutor {
             try {
                 var saved=Course.Decode(box.Text);
                 if(MessageBox.Show(Win,"用备份替换当前进度？建议先导出本机进度。","确认恢复",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
-                    {State=saved; Save();Render(saved.Atlas.Open?4:0);}
+                    {State=saved; Render(ResumePage());Save();}
             }catch{MessageBox.Show(Win,"进度格式不正确或不兼容。");}
         },true);
         Btn(actions,"返回",()=>Render());
@@ -300,6 +306,7 @@ public sealed partial class Tutor {
     }
     [STAThread] public static int Main(string[] args) {
         var app=new Application();
+        if(args.Length==2 && args[0]=="--mentor-check")return Checks.Live(app,args[1]);
         if(args.Length>0 && args[0]=="--check") return Checks.Run(args.Length>1?args[1]:"");
         using(var guard=new Mutex(true,@"Local\WenZhiTutor_01",out bool first)) {
             if(!first){MessageBox.Show("问知已经打开，请切换到原来的窗口。","问知");return 0;}

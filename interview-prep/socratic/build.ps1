@@ -11,7 +11,9 @@ if (!$TestOnly) {
     $argsList += @('Window.xaml','Cases.txt','..\question-bank.md','..\fde-2026-job-search-guide.md') | ForEach-Object { "/resource:$PSScriptRoot\$_,$([IO.Path]::GetFileName($_))" }
     $argsList += "/resource:$PSScriptRoot\Lessons.txt,Lessons.txt"
     $argsList += "/resource:$PSScriptRoot\Labs.txt,Labs.txt"
-    $argsList += 'Engine.cs','Tutor.cs','Atlas.cs','Scenes.cs','Labs.cs','Experiments.cs','Checks.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
+    $argsList += "/resource:$PSScriptRoot\Handbook.txt,Handbook.txt"
+    $argsList += "/reference:$framework\System.Web.Extensions.dll"
+    $argsList += 'Engine.cs','Tutor.cs','Atlas.cs','Scenes.cs','Labs.cs','Experiments.cs','Coach.cs','Mentor.cs','Checks.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
     & dotnet $compiler @argsList
     if ($LASTEXITCODE) { throw 'Compilation failed' }
 }

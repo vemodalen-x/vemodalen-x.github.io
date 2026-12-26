@@ -1,8 +1,37 @@
 # 问知 · AI 面试研习室
 
-适用 Windows x64，运行时使用系统 .NET Framework 4.8，不需 Python、浏览器、网络或 API 密钥。仓库提供源码，不含编译产物。在本目录用 PowerShell 7 执行 `pwsh -File build.ps1`（需要 .NET 8 SDK），再双击上一级的 SocraticTutor.exe。可选执行 `pwsh -File desktop.ps1` 创建桌面快捷方式，之后不要移动 EXE。
+适用 Windows x64，基础功能使用系统 .NET Framework 4.8，不需 Python、浏览器、网络或 API 密钥。动态追问需要另装本机运行环境，见下文。仓库提供源码，不含编译产物。在本目录用 PowerShell 7 执行 `pwsh -File build.ps1`（需要 .NET 8 SDK），再双击上一级的 SocraticTutor.exe。可选执行 `pwsh -File desktop.ps1` 创建桌面快捷方式，之后不要移动 EXE。
 
-教学设计参考 [Jane Street / Socratic Tutor](https://github.com/janestreet/agent_skills/blob/master/socratic-tutor/SKILL.md)。针对八个面试模块编写本地案例。题目和规则随程序一起分发。它使用预写的追问和规则判分，不是在线对话模型。
+教学设计参考 [Jane Street / Socratic Tutor](https://github.com/janestreet/agent_skills/blob/master/socratic-tutor/SKILL.md)。针对八个面试模块编写本地案例。题目和规则随程序一起分发。未启用本地模型时仍可使用固定追问与规则判分。
+
+## 私人家教
+
+新用户默认进入「私人家教」，原用户从顶部切换。问知原创讲义按 [ChinaTextbook](https://github.com/TapXWorld/ChinaTextbook) 的数学分科链接选读目录，不含整套书。动态模式直接调用 [DeepTutor](https://github.com/HKUDS/DeepTutor) 的 Mastery Python 模块，不需要安装它的网页前端。
+
+四条路线，每条四章。建议第一次从 Agent 的超时案例开始，再练 FDE 的访谈和验收。准备技术面时，回到视觉与端侧、生产 ML 与编程，用真实项目支撑论点。每章配有一道起点题、一道迁移题、一节关联图解、一道口述题、两个追问方向和示范回答。
+
+1. 先独立作答，遇到困难可以看提示。读讲义时可跳到图解，再通过顶部「私人家教」返回。
+2. 合上讲义做换题。再用自己的项目口述并写下关键句。项目没有直接覆盖的场景要标为设计设想。
+3. 选择「DeepTutor 动态追问」→ 回答针对你原话的问题 →「DeepTutor 纠错并排课」。也可选择固定追问、自评。示范回答供对照，模型不能确认个人经历的真实性。
+4. 离线自评：独立通过短题且自评讲清，依次间隔 1、3、7 天；借助提示或自评待加强时重置为 1 天。动态评估则使用下方的模型调度策略。两者均不影响独立等级。
+5. 点「计划与手记」搜索标题、概念或回答。每章保留本轮和上轮回答，进度备份也包含这些文字；请勿填写机密数据。正式诊断、间隔复习、综合测验和答辩自评期间暂停家教。
+
+### 可选：安装本机 DeepTutor
+
+已验证环境：Windows x64、RTX 4090、CUDA 版 PyTorch 2.8、Transformers 4.57.6、Accelerate 1.14、Python 3.10 推理环境及完整的 Qwen/Qwen3-4B 本地 Hugging Face 缓存。需要支持 BF16 的 CUDA 设备和足够显存。没有自动下载模型或云端备用线路。请先准备好上述推理环境。在本目录运行：
+
+```powershell
+pwsh -NoProfile -File build.ps1
+pwsh -NoProfile -File setup-mentor.ps1 -ModelPython (Get-Command python.exe).Source
+```
+
+安装脚本需要联网，调用 pip 将 uv 放入 %LOCALAPPDATA%\WenZhiTutor\runtime，在其中新建独立的 Python 3.12 环境，安装 deeptutor[mastery]==1.7.7，并记录指定的本机模型解释器路径。保留 EXE 旁的 socratic/mentor.py。模型按需启动，首次等待较久，空闲三分钟后释放。进程间使用标准输入输出，DeepTutor 通过带临时令牌的本机回环端口访问模型。手记、评语与草稿属于本地明文数据和备份；不要填写敏感信息。点击复制才会将陪练内容写入系统剪贴板。
+
+语义评估使用 judge_answers 与 Verdict.receipt，第二次生成纠错、追问和具体作业。首轮只追问，最终评估才更新计划。未达置信门槛则请你澄清，不写入成绩。使用 compute_mastery 和 SpacedRepetitionScheduler 处理最多五条近期记录；复习限定在 4 小时到 14 天之间，错误最多 4 小时，部分完成或用过提示最多 12 小时。复练时带回上次留题；同岗位内优先到期、未完成与模型推荐的章节。模型输出可能不准确，需对照讲义。断开、取消或超时保留作答，允许手动重试或自评，不会自动记错。
+
+构建时自动跑无模型回归；可另用 `..\SocraticTutor.exe --mentor-check 已存在的预览目录` 做真实 GPU 测试（用合成回答、不读个人进度、输出 tutor-live-*.png 与 tutor-mentor.log，检查进程退出码）。模型未给出可计分结论时测试也会失败，不能把它当成服务通过。
+
+Handbook.txt 每章六行，按顺序对应存档槽位：图解主题与教材索引、原理与例子、两道题、口述题和追问、示范答法。不要在已有存档上直接重排。外部目录仅为拓展阅读，不声称题目来自某个课本页码。
 
 ## 图解课堂
 

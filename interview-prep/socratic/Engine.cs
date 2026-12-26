@@ -69,6 +69,7 @@ public sealed class Skill {
     public string Weak="";
 }
 public sealed class Course {
+    public CoachBook Coach=new CoachBook();
     public AtlasProgress Atlas=new AtlasProgress();
     public int Version=1, Focus, Step, Card, Tries, Difficulty, Target=4, Turns, ReturnTo=-1;
     public string Stage="intro", Note="", Draft="", Previous="", LastQuestion="";
@@ -89,6 +90,7 @@ public sealed class Course {
         return (Alternate?"换题验证":"引导练习")+"   /   第 "+Math.Min(5,Node.Level+1)+" 阶";
     }
     public void Begin() {
+        Coach.Open=false;
         Stage="diagnostic"; Step=0; Focus=Book.Placement[0]; Card=0; Note="先做四道小题，逐题作答。诊断结束前不公布答案。";
     }
     void Clear() { Tries=0; Draft=""; Helped=false; Teaching=false; Alternate=false; }
@@ -96,6 +98,7 @@ public sealed class Course {
         return Enumerable.Range(0,8).OrderBy(i=>Map[i].Level).ThenBy(i=>Map[i].Placement).ThenBy(i=>Map[i].Checks).First();
     }
     public void Select(int i) {
+        Coach.Open=false;
         Clear(); Stage="learn"; Focus=i; Step=0; Review=false; ReturnTo=-1;
         Note=""; Previous=""; LastQuestion="";
         if (Ready) { StartExam(); return; }
@@ -245,6 +248,8 @@ public sealed class Course {
                 || (c.Stage=="diagnostic" && c.Step>=4) || (c.Stage=="exam" && c.Step>=9)
                 || (c.Stage=="rubric" && (!c.Teaching || (c.Node.Level!=4 && c.Node.Level!=3)))) throw new InvalidDataException();
             if(c.Atlas==null || !c.Atlas.Valid())c.Atlas=new AtlasProgress{Open=c.Stage=="intro"};
+            if(c.Coach==null)c.Coach=new CoachBook{Open=false};
+            else if(!c.Coach.Valid())throw new InvalidDataException("家教手记格式错误");
             return c;
         }
     }
