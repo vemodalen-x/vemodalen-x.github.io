@@ -1,0 +1,79 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="问知   ·   AI 面试研习室" Width="1120" Height="790" MinWidth="855" MinHeight="575"
+ WindowStartupLocation="CenterScreen" Background="#F6F7F4" FontFamily="Microsoft YaHei UI" FontSize="14"
+ TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" Foreground="#192F2B">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="#244E47"/>
+   <Setter Property="Background" Value="#E7EEEA"/>
+   <Setter Property="Padding" Value="16,10"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent" Name="frame">
+      <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="frame" Property="BorderBrush" Value="#64B39D"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="frame" Property="BorderBrush" Value="#DA913C"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="frame" Property="Opacity" Value="0.7"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="frame" Property="Opacity" Value="0.55"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Foreground" Value="#143F39"/><Setter Property="Background" Value="White"/>
+   <Setter Property="BorderBrush" Value="#C3D3CB"/><Setter Property="Padding" Value="12,10"/>
+   <Setter Property="FontSize" Value="16"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+    <Border Name="outline" Padding="2" Background="{TemplateBinding Background}" BorderThickness="1.5" BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="9">
+     <ScrollViewer x:Name="PART_ContentHost" Margin="0"/>
+    </Border>
+    <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True">
+     <Setter TargetName="outline" Property="BorderBrush" Value="#16816D"/>
+    </Trigger></ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Grid Background="#F1F5F7">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="238"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <DockPanel Background="#123C36">
+   <StackPanel DockPanel.Dock="Top" Margin="24,25,20,20">
+    <StackPanel Orientation="Horizontal">
+     <Border CornerRadius="11" Background="#CAF1D8" Width="42" Height="42">
+      <Path Data="M 10,12 Q 17,10 21,16 Q 25,10 32,12 L 32,28 Q 25,26 21,31 Q 17,26 10,28 Z M 21,16 L 21,31" Stroke="#15574A" StrokeThickness="2.2" StrokeLineJoin="Round"/>
+     </Border>
+     <StackPanel Margin="12,0,0,0">
+      <TextBlock Text="问知" FontSize="20" FontWeight="Bold" Foreground="White"/>
+      <TextBlock Text="SOCRATIC   /   TUTOR" FontFamily="Segoe UI" FontSize="10" FontWeight="SemiBold" Foreground="#ACD9C5"/>
+     </StackPanel>
+    </StackPanel>
+    <DockPanel Margin="0,28,0,8">
+     <TextBlock Name="Percent" DockPanel.Dock="Right" Foreground="#D5F5DB" FontWeight="Bold"/>
+     <TextBlock Foreground="#BCD6CC" Text="整体掌握度" FontSize="13"/>
+    </DockPanel>
+    <Grid Height="6"><Border Background="#305950" CornerRadius="3"/><Border Name="Meter" HorizontalAlignment="Left" Background="#A4E5BB" CornerRadius="3"/></Grid>
+    <TextBlock Name="Target" FontSize="12" Foreground="#ACCDC0" Margin="0,10,0,0"/>
+   </StackPanel>
+   <StackPanel DockPanel.Dock="Bottom" Margin="18,12,18,18">
+    <Button Name="Archive" Foreground="#E5F5EE" Background="#27514A" Content="进度备份与恢复"/>
+    <TextBlock Name="SaveInfo" Margin="0,12,0,0" FontSize="11" TextAlignment="Center" Foreground="#B4D6C7" Text="离线模式   ·   进度仅保存在本机"/>
+   </StackPanel>
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Name="Skills" Margin="13,0"/>
+   </ScrollViewer>
+  </DockPanel>
+  <DockPanel Grid.Column="1">
+   <Border DockPanel.Dock="Top" Background="White" BorderBrush="#DFE7E2" BorderThickness="0,0,0,1" Padding="26,15">
+    <DockPanel>
+     <TextBlock Name="Room" DockPanel.Dock="Right" Text="AI 面试研习室" FontWeight="Bold" VerticalAlignment="Center" Foreground="#56756A" FontSize="13"/>
+     <StackPanel Orientation="Horizontal" Name="Tabs"/>
+    </DockPanel>
+   </Border>
+   <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Name="Body" Margin="24,21,24,28" MaxWidth="1180"/>
+   </ScrollViewer>
+  </DockPanel>
+ </Grid>
+</Window>
