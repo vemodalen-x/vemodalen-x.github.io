@@ -320,6 +320,8 @@ public sealed partial class Tutor {
         if(args.Length==2 && args[0]=="--mentor-check")return Checks.Live(app,args[1]);
         if(args.Length==2 && args[0]=="--interview-check")return Checks.Live(app,args[1],true);
         if(args.Length==2 && args[0]=="--profile-live")return Checks.Live(app,args[1],true,true);
+        if(args.Length==2 && args[0]=="--private-audit" && int.TryParse(args[1],out int run) && run>0)
+            return Checks.Live(app,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"private","audit-"+run),true,true,true);
         if(args.Length==1 && args[0]=="--profile-check")
             return InterviewProfile.Read(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"private","interview-profile.txt")).All(p=>p!=null)?0:1;
         if(args.Length>0 && args[0]=="--check") return Checks.Run(args.Length>1?args[1]:"");

@@ -35,19 +35,62 @@ static class Checks {
         if(b==null)throw new Exception("Missing control "+name);
         b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
-    public static int Live(Application app,string dir,bool mock=false,bool profiles=false){
+    static async System.Threading.Tasks.Task Audit(Tutor t,string dir,string report){
+        var state=t.State;
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        File.WriteAllText(report,"Local only: generated feedback may reflect profile details.\n");
+        for(int round=1;round<=5;round++){
+            for(int unit=0;unit<8;unit++){
+                if(state.Mock.Sessions[unit]?.Complete==true)continue;
+                state.Mock.Unit=unit;t.Render(7);
+                var m=state.Mock.Sessions[unit];
+                Check(m.Opening==t.profiles[unit].Opening && m.Turns.Length==round-1);
+                string key=unit+"-"+round;
+                string file=Path.Combine(dir,key+".txt");
+                for(int i=0;i<600 && !File.Exists(file);i++)await System.Threading.Tasks.Task.Delay(500);
+                var answer=File.ReadAllText(file).Trim();
+                Check(answer.Length>0 && answer.Length<=900);
+                FindBox(t.Body).Text=answer;
+                Click(t,"提交给 DeepTutor");
+                while(t.Waiting)await System.Threading.Tasks.Task.Delay(100);
+                Check(m.Turns.Length==round && m.Draft=="" && m.Last.ValidFor(unit));
+                var saved=Course.Decode(state.Encode()).Mock;
+                var p=saved.Point(m.LessonId);
+                var a=m.Last;
+                var action=m.Complete && a.Final?"作业 "+a.exercise:"追问 "+a.follow;
+                File.AppendAllText(report,key+" "+timer.ElapsedMilliseconds+" "+a.status+" "+a.correction+" | "+action+
+                    " | "+a.target+" "+(p==null?"-":Math.Round((p.Due-DateTime.UtcNow.Ticks)/(double)TimeSpan.TicksPerHour)+"h")+"\n");
+                if(!m.Complete || !a.Final){Check(p==null);continue;}
+                Check(p!=null && p.Attempts.Length==1 && p.Task==a.exercise && p.Status==a.status && p.Due>DateTime.UtcNow.Ticks);
+                if(p.Recheck)Check(p.Due<=DateTime.UtcNow.AddHours(24).Ticks);
+                Click(t,"查看学习计划");
+                Check(Find(t.Body,"带着作业复练")!=null);
+                var replay=new Tutor(Course.Decode(state.Encode()),null);
+                try{
+                    Click(replay,"重新面试");
+                    var retry=replay.State.Mock.Sessions[unit];
+                    Check(retry.LessonId==m.LessonId && retry.Opening.Contains(p.Task) && retry.Turns.Length==0);
+                }finally{replay.EndTest();}
+            }
+        }
+        Check(state.Mock.Sessions.All(s=>s.Complete) && state.Total==0);
+        File.AppendAllText(report,"DONE: "+state.Mock.Points.Length+" graded.\n");
+    }
+    public static int Live(Application app,string dir,bool mock=false,bool profiles=false,bool audit=false){
         app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
         app.Dispatcher.InvokeAsync(async ()=>{
             int code=1;
             Tutor t=null;
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            string report=Path.Combine(dir,profiles?"tutor-modules.log":mock?"tutor-interview.log":"tutor-mentor.log");
+            string report=Path.Combine(dir,audit?"audit.log":profiles?"tutor-modules.log":mock?"tutor-interview.log":"tutor-mentor.log");
+            if(audit && !Directory.Exists(dir)){app.Shutdown(2);return;}
             try{
                 var state=new Course();
                 if(profiles){
                     t=new Tutor(state,null);
                     t.profiles=InterviewProfile.Read(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"private","interview-profile.txt"));
                     Check(t.profiles.All(p=>p!=null));
+                    if(audit){await Audit(t,dir,report);code=0;return;}
                     File.WriteAllText(report,"Module,ms,status\n");
                     string[] samples={
                         "我会对照变更前后同等规模的任务，记录每一阶段起止时间。团队结果不能全部归功于个人。",
@@ -169,21 +212,29 @@ static class Checks {
         for(int u=0;u<8;u++){
             var m=mock.Sessions[u];
             for(int i=0;!m.Complete && i<5;i++){
-                string grade=u==1?"ungraded":u==7?"partial":i==0?"incorrect":"correct";
+                string grade=u==1?"ungraded":u==7?"partial":u==3?"correct":i>0?"correct":u==2?"ungraded":"incorrect";
                 m.Draft="作答 "+i;
                 var a=new Advice{status=grade,correction="已提出方案，再验证失败路径。",follow="如何验证 "+i+"？",
-                    target=Lesson.All[m.LessonId].Topic,exercise="对照两个候选流程的完成时间。",hours=u==1?0:u==7?12:72};
+                    target=Lesson.All[m.LessonId].Topic,exercise="对照两个候选流程的完成时间。",hours=grade=="ungraded"?0:u==7?12:72};
                 mock.Record(m,a,now);
                 if(!m.Complete)Check(mock.Point(m.LessonId,m.Code)==null && m.Question==a.follow);
             }
             Check(m.Complete && m.Turns.Length==(u==1?5:u==7?4:3));
         }
         Check(mock.Points.Length==7 && mock.Points.All(p=>p.Attempts.Length==1) && state.Total==0);
-        Check(mock.Queue(now.UtcTicks).First().Code=="FDE-Q025" && mock.Points.Max(p=>p.Due)==now.AddHours(24).UtcTicks);
+        Check(mock.Queue(now.UtcTicks).First().Code=="FDE-Q025");
+        var independent=mock.Points.Single(p=>Lesson.All[p.Topic].Unit==3);
+        Check(!independent.Recheck && independent.Due==now.AddHours(72).UtcTicks);
+        Check(mock.Points.Count(p=>p.Recheck && p.Due==now.AddHours(24).UtcTicks)==5);
         Check(Course.Decode(state.Encode()).Mock.Valid());
         t.Win.Width=1140;t.Win.Height=800;t.Render(7);Click(t,"查看学习计划");Draw(t,dir,"panel-weak");
         Click(t,"带着作业复练");
         Check(mock.Sessions[7].Code=="FDE-Q025" && mock.Sessions[7].Opening.Contains("上次留题"));
+        mock.Unit=1;t.Render(7);Click(t,"查看学习计划");
+        int unresolved=mock.Sessions[1].LessonId;
+        string pending=mock.Sessions[1].Last.follow;
+        Click(t,Book.Units[1].Name+" · 继续澄清");
+        Check(mock.Sessions[1].LessonId==unresolved && mock.Sessions[1].Opening.Contains(pending) && mock.Points.Length==7);
         Check(!mock.Sessions[0].Last.ValidFor(1));
         state.Begin();t.Render(7);Check(t.View==0);
         t.Render(2);Check(Find(t.Body,"DeepTutor 模拟面试")==null);

@@ -57,6 +57,7 @@ public sealed class ReviewPoint {
     public string Task="",Code="",Reason="";
     public Attempt[] Attempts=new Attempt[0];
     public string Status=>Attempts.Last().status;
+    public bool Recheck=>Status=="correct" && Attempts.Last().helped;
     public bool Valid()=>Topic>=0 && Topic<Lesson.All.Length && Task!=null && Task.Length<=840 && Reason!=null && Reason.Length<=840 &&
         Code!=null && (Code=="" || Book.Bank.Any(q=>q.StartsWith(Code+" "))) &&
         Due>0 && Due<DateTime.MaxValue.Ticks && Attempts!=null && Attempts.Length>0 &&
@@ -84,13 +85,14 @@ public sealed class Interviews {
         if(p==null){p=new ReviewPoint{Topic=id,Code=session.Code};Points=Points.Concat(new[]{p}).ToArray();}
         p.Reason=feedback.correction;p.Task=feedback.exercise;
         int hours=feedback.hours;
-        if(session.Turns.Any(t=>t.Feedback.status=="incorrect" || t.Feedback.status=="partial"))hours=Math.Min(hours,24);
+        bool coached=session.Turns.Take(session.Turns.Length-1).Any(t=>t.Feedback.status!="correct");
+        if(coached)hours=Math.Min(hours,24);
         p.Due=now.AddHours(hours).UtcTicks;
-        p.Attempts=p.Attempts.Concat(new[]{new Attempt{status=feedback.status,at=now.ToUnixTimeSeconds()}})
+        p.Attempts=p.Attempts.Concat(new[]{new Attempt{status=feedback.status,at=now.ToUnixTimeSeconds(),helped=coached}})
             .Reverse().Take(5).Reverse().ToArray();
     }
     public IEnumerable<ReviewPoint> Queue(long now)=>Points.OrderBy(p=>p.Due<=now?0:1)
-        .ThenBy(p=>p.Status=="incorrect"?0:p.Status=="partial"?1:2).ThenBy(p=>p.Due);
+        .ThenBy(p=>p.Status=="incorrect"?0:p.Status=="partial"?1:p.Recheck?2:3).ThenBy(p=>p.Due);
     public static int MapBank(string code){
         int n=int.Parse(code.Substring(code.StartsWith("FDE-Q")?5:1));
         int unit=code.StartsWith("FDE-Q")?
@@ -131,6 +133,17 @@ public sealed partial class Tutor {
     Interviews PanelState=>State.Mock;
     static string BankPrompt(string code)=>Book.Bank.Single(q=>q.StartsWith(code+" ")).Split(new[]{"   "},2,StringSplitOptions.None).Last();
     static readonly string[] Seeds={"个人贡献","遮挡与跟踪","抽样盲区","逐层对拍","缓存有效性","整包回滚","超时与回查","需求访谈"};
+    // Narrow checks only for the corresponding profile topic. Do not apply these to arbitrary bank questions.
+    static readonly string[] EvidenceChecks={
+        "周期变化需要同口径起止点、样本和对照。团队整体改善不等于个人贡献，须隔离个人改动或说明归因限制。",
+        "遮挡时光流可能跟到背景。讨论跟踪失效如何抑制错误提示、如何重捕获；平均检测精度不能代替误提示和恢复指标。",
+        "只抽低置信会漏掉高置信错误。分层随机抽检、独立盲标，按真实分布加权或分层报告；在独立设备样本复验。",
+        "只看最终成片不能归因量化。同一输入分段对照预处理、浮点、量化与设备输出，固定中间结果隔离渲染。",
+        "文件名不能代表内容。键需覆盖输入、模型、预处理和配置版本，验证相同输入命中、变更后失效，结果对照无缓存基线。",
+        "先停止扩量；恢复兼容的模型、渲染和配置组合；按受影响机型和旧版基线验证，大盘均值不能证明局部恢复。",
+        "超时不是未执行的证据。原键回查下游，防止并发重复执行；无法确认状态或幂等时停止自动重试并对账。",
+        "先还原用户流程和失败样例，再约定对照基线、验收与停止条件。展示或模型规模不能替代可量化的业务改善。"
+    };
     static readonly string[] Standards={
         "区分团队成果和个人行动，说明可复核的证据、对照与局限。",
         "解释视觉机制、失败样例、可对照的指标与验收。",
@@ -165,7 +178,10 @@ public sealed partial class Tutor {
         var old=PanelState.Point(id,code);
         string opening=code!=""?BankPrompt(code):card?.LessonId==id?card.Opening:
             l.Title+" 请用一个具体例子解释原理，再说明你会怎样验证。";
-        if(old!=null)opening+="\n上次留题："+old.Task;
+        var previous=PanelState.Sessions[l.Unit];
+        if(previous!=null && previous.Complete && !previous.Last.Final && previous.LessonId==id && previous.Code==code)
+            opening+="\n上次待澄清："+previous.Last.follow;
+        else if(old!=null)opening+="\n上次留题："+old.Task;
         return new InterviewSession{LessonId=id,Code=code,Opening=opening};
     }
     void OpenMock(int id,string code="",bool restart=false){
@@ -207,7 +223,7 @@ public sealed partial class Tutor {
             var p=Paper(17);
             if(m.Last!=null){
                 Txt(p,m.Last.Label+"   ·   "+m.Last.correction,14,Blue,true);
-                Txt(p,"本轮追问",12,Green,true,10);
+                Txt(p,m.Last.status=="correct"?"换个条件验证":"本轮追问",12,Green,true,10);
             }
             Txt(p,m.Question,17,Ink,true,6);
             var field=Input(p,m.Draft,100,s=>{m.Draft=s;ScheduleSave();});field.MaxLength=900;
@@ -226,8 +242,13 @@ public sealed partial class Tutor {
             send.Click+=async(s,e)=>{
                 if(!send.IsEnabled || pending!=null)return;
                 field.IsEnabled=send.IsEnabled=false;cancel.Visibility=Visibility.Visible;
-                status.Text="本机评估中… 切换页面将取消生成，保留草稿。";
-                var error=await AnswerMock(m);
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                var tick=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+                Action update=()=>status.Text="本机评估中 · "+(int)watch.Elapsed.TotalSeconds+" 秒。取消或切页会保留草稿，不计分。";
+                tick.Tick+=(sender,args)=>update();
+                update();tick.Start();
+                string error;
+                try{error=await AnswerMock(m);}finally{tick.Stop();}
                 if(error==null)return;
                 status.Text=error;field.IsEnabled=true;cancel.Visibility=Visibility.Collapsed;enable();
             };
@@ -256,8 +277,9 @@ public sealed partial class Tutor {
             question=m.Opening,story=m.Draft,topic=l.Topic,profile=profiles[u]?.Evidence??"",
             panel=m.Turns.Select((t,i)=>new{question=i==0?m.Opening:m.Turns[i-1].Feedback.follow,answer=t.Answer}).ToArray(),
             current=m.Question,round=m.Turns.Length+1,
-            rubric=Standards[u]+" "+rubric,topics=Lesson.Routes[u].Select(x=>Lesson.All[x].Topic).ToArray(),
-            history=PanelState.Point(id,m.Code)?.Attempts,helped=false
+            rubric=Standards[u]+" "+rubric+(personalized && l.Topic==Seeds[u]?" 核心判断："+EvidenceChecks[u]:""),
+            topics=Lesson.Routes[u].Select(x=>Lesson.All[x].Topic).ToArray(),
+            history=PanelState.Point(id,m.Code)?.Attempts,helped=m.Turns.Any(x=>x.Feedback.status!="correct")
         };
     }
     async Task<string> AnswerMock(InterviewSession m){
@@ -283,7 +305,9 @@ public sealed partial class Tutor {
         var p=Paper(18,"#E8F2EB");
         Txt(p,a.Label+"   ·   "+(a.Final?"复习 "+new DateTime(PanelState.Point(m.LessonId,m.Code).Due,DateTimeKind.Utc).ToLocalTime().ToString("MM-dd HH:mm"):"不更新原计划"),15,Green,true);
         Txt(p,a.correction,16,Ink,true,8);
-        Txt(p,"下一次要做   ·   "+a.exercise,14,Ink,false,8);
+        if(a.Final && PanelState.Point(m.LessonId,m.Code).Recheck)
+            Txt(p,"经追问后通过。24 小时内再独立答一次，确认脱离提示也能解释。",14,Green,true,8);
+        Txt(p,a.Final?"下一次要做   ·   "+a.exercise:"下次先澄清   ·   "+a.follow,14,Ink,false,8);
         int next=Lesson.Routes[l.Unit].First(id=>Lesson.All[id].Topic==a.target);
         var row=Row(p,12);
         ActionBtn(row,"查看学习计划",ShowPlan,true);
@@ -314,9 +338,12 @@ public sealed partial class Tutor {
             int id=Suggested(k);
             var session=PanelState.Sessions[k];
             bool resume=session!=null && session.Started && !session.Complete;
+            bool clarify=session!=null && session.Complete && !session.Last.Final;
             var code=PriorityReview(k)?.Code??"";
-            var b=ActionBtn(next,Book.Units[k].Name+" · "+(resume?"续答":code!=""?code:Lesson.All[id].Topic),()=>{
-                if(resume)ResumeMock(k);else OpenMock(id,code,true);
+            var b=ActionBtn(next,Book.Units[k].Name+" · "+(resume?"续答":clarify?"继续澄清":code!=""?code:Lesson.All[id].Topic),()=>{
+                if(resume)ResumeMock(k);
+                else if(clarify)OpenMock(session.LessonId,session.Code,true);
+                else OpenMock(id,code,true);
             });
             b.ToolTip="综合最近错题、自评薄弱点和已完成的图解推荐";
         }
@@ -324,7 +351,7 @@ public sealed partial class Tutor {
             if(item==priority)continue;
             var l=Lesson.All[item.Topic];
             var p=Paper(15);
-            string grade=item.Status=="correct"?"巩固":item.Status=="partial"?"待补充":"需纠正";
+            string grade=item.Recheck?"追问后通过 · 独立复验":item.Status=="correct"?"巩固":item.Status=="partial"?"待补充":"需纠正";
             Txt(p,Book.Units[l.Unit].Name+" / "+(item.Code==""?l.Topic:item.Code)+"   ·   "+grade+"   ·   "+
                 (item.Due<=now?"已到期":new DateTime(item.Due,DateTimeKind.Utc).ToLocalTime().ToString("MM-dd HH:mm")),14,Green,true);
             Txt(p,item.Reason,14,Dim,false,6);
